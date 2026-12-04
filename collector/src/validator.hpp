@@ -41,7 +41,7 @@ public:
 		return counters_[static_cast<std::size_t>(v)];
 	}
 
-	std::chrono::milliseconds ts_tolerance{5 * 6 * 1000};
+	std::chrono::milliseconds ts_tolerance{5 * 60 * 1000};
 
 	std::string summary() const;
 
