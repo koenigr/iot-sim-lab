@@ -14,7 +14,7 @@ Hardware-free C++/IoT practice project: simulated sensor nodes publish data via 
 | `pre-commit` | commit hooks | `pip install pre-commit` |
 | Eclipse Paho MQTT C++ | `sensor-node`, `collector` (MQTT client) | `sudo apt install libpaho-mqttpp-dev libpaho-mqtt-dev` |
 | `clang-tidy-18` | `make tidy`, `make smoke` | `sudo apt install clang-tidy-18` |
-| `nlohmann-json3-dev` | .. | `sudo apt install nlohmann-json3-dev` |
+| `nlohmann-json3-dev` | `collector` (JSON payload parsing) | `sudo apt install nlohmann-json3-dev` |
 
 GoogleTest and Google Benchmark are used for tests and benchmarks (see `CMakeLists.txt` for how they are fetched).
 
@@ -25,7 +25,7 @@ Add your user to the `docker` group to run Docker without `sudo`:
 ## Structure
 
 - `sensor-node/`: simulated sensor node and data generator (noisy value, noise-free `truth`, `is_anomaly` flag, fixed seed); publishes to MQTT (v1 payload with `seq`, Last Will status). See [sensor-node.md](docs/sensor-node.md).
-- `collector/`: MQTT subscriber (`+/+/+/+/+`) with topic parser and automatic reconnect; prints each message. Payload parsing, storage and statistics are not connected yet.
+- `collector/`: MQTT subscriber (`+/+/+/+/+`) with topic parser, payload validator and automatic reconnect; prints each valid reading. Storage and statistics are not connected yet. See [collector.md](docs/collector.md)
 - `stats/`: header-only streaming statistics with tests and benchmarks
 - `deploy/`: docker compose (Mosquitto broker)
 - `docs/`: documentation, glossary
@@ -105,11 +105,11 @@ Check the Last Will: kill the node with `kill -9`. The retained status topic `la
 
     make broker-up
     make sensor-node                 # terminal 1
-    make collector                   # terminal 2, prints topic and payload
+    make collector                   # terminal 2, prints each valid reading
 
-The collector subscribes to `+/+/+/+/+` (data topics only). Messages with an invalid topic are logged and dropped.
+The collector subscribes to `+/+/+/+/+` (data topics only). Each message is validated (topic, payload schema, value range, timestamp, `seq`). Invalid messages are logged and dropped, and a counter summary is printed every 60 s and on shutdown.
 
-Check reconnect: with both running, `make broker-stop`, wait a few seconds, then `make broker-up`. The collector prints `connection lost`, then `connected, subscribing`, and messages resume.
+Check reconnect: with both running, `make broker-stop`, wait a few seconds, then `make broker-up`. The collector prints `connection lost`, then `connected, subscribing`, and messages resume. It also retries with backoff if the broker is down at startup.
 
 ## Close the broker
 

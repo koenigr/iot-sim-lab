@@ -41,8 +41,6 @@ public:
 		return counters_[static_cast<std::size_t>(v)];
 	}
 
-	std::chrono::milliseconds ts_tolerance{5 * 60 * 1000};
-
 	std::string summary() const;
 
 private:
@@ -52,6 +50,7 @@ private:
 	    counters_{};
 	std::unordered_map<std::string, uint64_t> last_seq_;
 	std::atomic<std::uint64_t> restarts_{0};
+	static constexpr std::int64_t kTsToleranceMs = std::int64_t{5} * 60 * 1000;
 };
 
 } // namespace collector

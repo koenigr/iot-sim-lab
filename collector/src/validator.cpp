@@ -63,9 +63,13 @@ Verdict Validator::validate(const Topic& t, std::string_view payload,
 		const auto it = j.find(k);
 		return it == j.end() ? nullptr : &*it;
 	};
-	const auto *v = get("v"), *ts = get("ts"), *val = get("value"),
-	           *unit = get("unit"), *seq = get("seq");
-	if (!v || !ts || !val || !unit || !seq)
+	const json* v = get("v");
+	const json* ts = get("ts");
+	const json* val = get("value");
+	const json* unit = get("unit");
+	const json* seq = get("seq");
+	if (v == nullptr || ts == nullptr || val == nullptr || unit == nullptr ||
+	    seq == nullptr)
 		return Verdict::BadSchema;
 	if (!v->is_number_integer() || v->get<int>() != 1)
 		return Verdict::BadSchema;
