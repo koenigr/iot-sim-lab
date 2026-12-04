@@ -50,7 +50,8 @@ private:
 	    counters_{};
 	std::unordered_map<std::string, uint64_t> last_seq_;
 	std::atomic<std::uint64_t> restarts_{0};
-	static constexpr std::int64_t kTsToleranceMs = std::int64_t{5} * 60 * 1000;
+	static constexpr std::int64_t kTsToleranceMs =
+	    static_cast<const std::int64_t>{5} * 60 * 1000;
 };
 
 } // namespace collector

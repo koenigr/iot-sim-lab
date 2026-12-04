@@ -56,8 +56,9 @@ Verdict Validator::validate(const Topic& t, std::string_view payload,
                             Reading& out) {
 	using nlohmann::json;
 	const auto j = json::parse(payload, nullptr, false); // no exceptions
-	if (!j.is_object())
+	if (!j.is_object()) {
 		return Verdict::BadSchema;
+	}
 
 	const auto get = [&](const char* k) -> const json* {
 		const auto it = j.find(k);
@@ -69,60 +70,67 @@ Verdict Validator::validate(const Topic& t, std::string_view payload,
 	const json* unit = get("unit");
 	const json* seq = get("seq");
 	if (v == nullptr || ts == nullptr || val == nullptr || unit == nullptr ||
-	    seq == nullptr)
+	    seq == nullptr) {
 		return Verdict::BadSchema;
-	if (!v->is_number_integer() || v->get<int>() != 1)
+	}
+	if (!v->is_number_integer() || v->get<int>() != 1) {
 		return Verdict::BadSchema;
+	}
 	if (!ts->is_number_integer() || !seq->is_number_unsigned() ||
-	    !val->is_number() || !unit->is_string())
+	    !val->is_number() || !unit->is_string()) {
 		return Verdict::BadSchema;
+	}
 
 	const auto lim = kLimits.find(t.metric);
-	if (lim == kLimits.end())
-		return Verdict::BadSchema; // unknown metric
-	if (unit->get<std::string>() != lim->second.unit)
-		return Verdict::BadSchema;
+	if (lim == kLimits.end()) {
+		return Verdict::BadSchema; // unknown metric}
+		if (unit->get<std::string>() != lim->second.unit) {
+			return Verdict::BadSchema;
+		}
 
-	const double value = val->get<double>();
-	if (!std::isfinite(value) || value < lim->second.min ||
-	    value > lim->second.max)
-		return Verdict::OutOfRange;
+		const double value = val->get<double>();
+		if (!std::isfinite(value) || value < lim->second.min ||
+		    value > lim->second.max) {
+			return Verdict::OutOfRange;
+		}
 
-	const std::int64_t ts_ms = ts->get<std::int64_t>();
-	const auto now_ms = std::chrono::duration_cast<std::chrono::milliseconds>(
-	                        now.time_since_epoch())
-	                        .count();
-	if (std::llabs(now_ms - ts_ms) > ts_tolerance.count())
-		return Verdict::BadTimestamp;
+		const std::int64_t ts_ms = ts->get<std::int64_t>();
+		const auto now_ms =
+		    std::chrono::duration_cast<std::chrono::milliseconds>(
+		        now.time_since_epoch())
+		        .count();
+		if (std::llabs(now_ms - ts_ms) > ts_tolerance.count()) {
+			return Verdict::BadTimestamp;
+		}
 
-	const std::uint64_t s = seq->get<std::uint64_t>();
-	const std::string key =
-	    t.site + '/' + t.area + '/' + t.node + '/' + t.sensor + '/' + t.metric;
-	const auto it = last_seq_.find(key);
-	if (it == last_seq_.end()) {
-		last_seq_.emplace(key, s);
-	} else if (s == it->second) {
-		return Verdict::Duplicate;
-	} else if (s < it->second) {
-		if (s > kRestartMaxSeq)
-			return Verdict::OutOfOrder;
-		++restarts_;
-		it->second = s;
-	} else {
-		it->second = s;
+		const std::uint64_t s = seq->get<std::uint64_t>();
+		const std::string key = t.site + '/' + t.area + '/' + t.node + '/' +
+		                        t.sensor + '/' + t.metric;
+		const auto it = last_seq_.find(key);
+		if (it == last_seq_.end()) {
+			last_seq_.emplace(key, s);
+		} else if (s == it->second) {
+			return Verdict::Duplicate;
+		} else if (s < it->second) {
+			if (s > kRestartMaxSeq)
+				return Verdict::OutOfOrder;
+			++restarts_;
+			it->second = s;
+		} else {
+			it->second = s;
+		}
+
+		out = Reading{s, ts_ms, value, unit->get<std::string>()};
+		return Verdict::Ok;
 	}
 
-	out = Reading{s, ts_ms, value, unit->get<std::string>()};
-	return Verdict::Ok;
-}
-
-std::string Validator::summary() const {
-	std::string s;
-	for (std::size_t i = 0; i < counters_.size(); ++i) {
-		s += std::string(to_string(static_cast<Verdict>(i))) + '=' +
-		     std::to_string(counters_[i].load()) + ' ';
+	std::string Validator::summary() const {
+		std::string s;
+		for (std::size_t i = 0; i < counters_.size(); ++i) {
+			s += std::string(to_string(static_cast<Verdict>(i))) + '=' +
+			     std::to_string(counters_[i].load()) + ' ';
+		}
+		return s + "restarts=" + std::to_string(restarts_.load());
 	}
-	return s + "restarts=" + std::to_string(restarts_.load());
-}
 
 } // namespace collector
