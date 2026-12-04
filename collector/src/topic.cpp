@@ -1,5 +1,6 @@
 #include "topic.hpp"
 
+#include <algorithm>
 #include <array>
 #include <cstddef>
 
@@ -7,17 +8,11 @@ namespace {
 constexpr std::size_t kLevels = 5;
 
 bool valid_name(std::string_view s) {
-	if (s.empty()) {
-		return false;
-	}
-	for (const char c : s) {
-		const bool ok = (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') ||
-		                c == '-' || c == '_';
-		if (!ok) {
-			return false;
-		}
-	}
-	return true;
+	const auto is_valid_char = [](char c) {
+		return (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '-' ||
+		       c == '_';
+	};
+	return !s.empty() && std::ranges::all_of(s, is_valid_char);
 }
 } // namespace
 

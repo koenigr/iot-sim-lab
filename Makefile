@@ -10,7 +10,8 @@ FILES := $(shell find . -type f \( -name "*.cpp" -o -name "*.hpp" \) -not -path 
 .DEFAULT_GOAL := help
 .PHONY: help configure build sensor-node test tests format clean \
         broker-up broker-down broker-stop broker-sub broker-pub \
-        bench-build bench tabs smoke tidy tidy-changed bench bench-build
+        bench-build bench tabs smoke tidy tidy-changed bench bench-build \
+        collector
 
 help:  ## Show this help
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | \
@@ -26,6 +27,9 @@ sensor-node: configure ## Build and run the MQTT publisher
 	cmake --build $(BUILD_DIR) --target sensor-node
 	MQTT_URI=tcp://localhost:1883 ./$(BUILD_DIR)/sensor-node/sensor-node
 
+collector: configure  ## Build and run the MQTT subscriber
+	cmake --build $(BUILD_DIR) --target collector
+	MQTT_URI=tcp://localhost:1883 ./$(BUILD_DIR)/collector/collector
 
 test: build  ## Build and run tests
 	ctest --test-dir $(BUILD_DIR) --output-on-failure

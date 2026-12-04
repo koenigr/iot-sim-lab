@@ -7,6 +7,9 @@
 #include "subscriber.hpp"
 
 namespace {
+// A signal handler can only communicate through a global; sig_atomic_t is the
+// safe type for it.
+// NOLINTNEXTLINE(cppcoreguidelines-avoid-non-const-global-variables)
 volatile std::sig_atomic_t g_stop = 0;
 void on_signal(int /*sig*/) {
 	g_stop = 1;

@@ -3,16 +3,13 @@
 #include "topic.hpp"
 
 TEST(ParseTopic, ValidDataTopic) {
-	const auto t = parse_topic("school1/lab2/node01/bme280/temp");
-	ASSERT_TRUE(t.has_value());
-	EXPECT_EQ(*t, (Topic{"school1", "lab2", "node01", "bme280", "temp"}));
+	EXPECT_EQ(parse_topic("school1/lab2/node01/bme280/temp"),
+	          (Topic{"school1", "lab2", "node01", "bme280", "temp"}));
 }
 
 TEST(ParseTopic, AllowsDashAndUnderscore) {
-	const auto t = parse_topic("sim/lab/sim01/fake-temp/dew_point");
-	ASSERT_TRUE(t.has_value());
-	EXPECT_EQ(t->sensor, "fake-temp");
-	EXPECT_EQ(t->metric, "dew_point");
+	EXPECT_EQ(parse_topic("sim/lab/sim01/fake-temp/dew_point"),
+	          (Topic{"sim", "lab", "sim01", "fake-temp", "dew_point"}));
 }
 
 TEST(ParseTopic, RejectsStatusTopic) {

@@ -17,17 +17,31 @@ sensor-node/src/generator.{hpp,cpp}   synthetic sensor data with ground truth (C
 sensor-node/src/publisher.{hpp,cpp}   MQTT publisher (paho-mqtt-cpp): topic scheme, v1 payload, seq, Last Will (CMake target: sensor-node)
 sensor-node/src/main.cpp              wires Generator -> Publisher, broker URI via MQTT_URI
 sensor-node/tests/                    generator tests
+
 stats/include/stats/                  header-only library (ring_buffer, moving_average, ewma,
                                       ewma_fixed, median_filter, welford, zscore_detector)
 stats/tests/                          GoogleTest, files named test_*.cpp
 stats/bench/stats_bench.cpp           Google Benchmark
-collector/src/                        C++ subscriber (later consumer of the detector)
+
+collector/src/topic.{hpp,cpp}         parse_topic: topic string to Topic struct, no MQTT dependency (CMake target: topic)
+collector/src/subscriber.{hpp,cpp}    MQTT subscriber (paho-mqtt-cpp): subscribe, reconnect, re-subscribe (CMake target: collector)
+collector/src/main.cpp                prints parsed messages, broker URI via MQTT_URI
+collector/tests/                      topic parser tests (GoogleTest)
+
 deploy/                               docker-compose.yml, mosquitto/mosquitto.conf
+
 docs/                                 glossary.md, streaming-stats.md (Phase 2 notes), topics.md (topic scheme, payload), sensor-node.md (component overview).
+
 scripts/format.sh                     clang-format wrapper
 ```
 
-Dependencies: `stats_tests` links `stats` (INTERFACE) + `generator` + `gtest_main`. GoogleTest and Google Benchmark come via FetchContent. `sensor-node` links `generator` + Eclipse Paho MQTT C++ (`libpaho-mqttpp-dev libpaho-mqtt-dev`; also installed in CI). `stats` stays dependency-free.
+Dependencies:
+`stats_tests` links `stats` (INTERFACE) + `generator` + `gtest_main`.
+GoogleTest and Google Benchmark come via FetchContent.
+`sensor-node` links `generator` + Eclipse Paho MQTT C++
+(`libpaho-mqttpp-dev libpaho-mqtt-dev`; also installed in CI).
+`collector` links `topic` + Eclipse Paho MQTT C++.
+`collector_tests` links `topic` + `gtest_main`. `stats` stays dependency-free.
 
 ## Commands
 
@@ -44,6 +58,7 @@ make broker-sub     # mosquitto_sub, TOPIC=test/topic
 make broker-pub     # mosquitto_pub, TOPIC=... MSG=...
 make sensor-node    # build and run the publisher against localhost:1883
 make broker-sub     # mosquitto_sub, TOPIC=lab/# (-v)
+make collector      # build and run the subscriber against localhost:1883
 pre-commit run --all-files
 ```
 
@@ -63,11 +78,11 @@ Benchmarks only count in Release (`-DCMAKE_BUILD_TYPE=Release`, dir `build-rel/`
 - C++20. Header-only templates in `stats/include/stats/`, namespace `stats`.
 - No heap allocation in `stats` (fixed-size `std::array`, template parameter `N`). Keep it usable on an MCU.
 - Avoid exceptions and floating point in code meant for MCUs (`EwmaFixed` is integer-only). Note: `Ewma` currently throws on an invalid alpha.
-- Every new component gets a test in `stats/tests/test_<name>.cpp`, registered in `stats/CMakeLists.txt`.
+- Every new component gets a test in `stats/tests/test_<name>.cpp` (stats) or `collector/tests/test_<name>.cpp` (collector), registered in the matching `CMakeLists.txt`.
 - `clang-format` and `clang-tidy` must pass. Tests have their own `stats/tests/.clang-tidy`.
 - Do not use `float`/`double` in the fixed-point path except in `to_fixed`/`to_double` helpers (tests and setup only).
 - Document non-obvious design decisions in a header comment (see `zscore_detector.hpp`).
-- The MCU/no-exceptions rules apply to `stats/` only. `sensor-node/` (publisher) may use exceptions and the heap.
+- The MCU/no-exceptions rules apply to `stats/` only. `sensor-node/` (publisher) and `collector/` may use exceptions and the heap.
 - Payload contains `v`, `ts`, `value`, `unit`, `seq`. `truth` and `is_anomaly` are test-only and are never published.
 
 ## Design decisions (keep consistent)
@@ -81,6 +96,10 @@ Benchmarks only count in Release (`-DCMAKE_BUILD_TYPE=Release`, dir `build-rel/`
 - **Topics:** data `site/area/node/sensor/metric`, status `site/area/node/status` (retained). Details in `docs/topics.md`.
 - **Payload v1:** `{"v":1,"ts":..,"value":..,"unit":"..","seq":..}`. `seq` starts at 0 per process run and increments per published sample; the collector can detect gaps.
 - **Last Will:** `offline` (retained, QoS 1) on the status topic; `online` is published after connect; the destructor publishes `offline` explicitly, because the LWT only fires on unclean disconnects.
+- **Collector topics:** subscribes to `+/+/+/+/+` (data only; status topics have 4 levels and do not match), QoS 0 as in `docs/topics.md`.
+- **parse_topic:** exactly 5 non-empty levels, characters `[a-z0-9_-]` only. Anything else returns `std::nullopt`. The subscriber logs and drops messages with an invalid topic.
+- **Reconnect:** clean session, Paho `automatic_reconnect` (1 s to 30 s backoff). `connected()` re-subscribes after every (re)connect. `start()` retries the first connect every 2 s, because Paho only auto-reconnects after a first successful connect.
+- **Handler:** `Subscriber` calls a `MessageHandler` (`std::function<void(const Topic&, const std::string&)>`) per message, so later stages (payload parsing, stats) plug in without changing the subscriber.
 
 ## Testing conventions
 
@@ -112,10 +131,13 @@ Benchmarks only count in Release (`-DCMAKE_BUILD_TYPE=Release`, dir `build-rel/`
 
 | # | Task | Status |
 |---|------|--------|
-| 16 | Publisher: new topics, v1 payload, seq, LWT | in progress: code, payload unit test (`sensor-node/tests/test_payload.cpp`) and `make smoke` round-trip |
+| 16 | Publisher: new topics, v1 payload, seq, LWT | done: code, payload unit test (`sensor-node/tests/test_payload.cpp`) and `make smoke` round-trip |
+| 17 | Collector: MQTT subscriber and topic parser | done: `topic` + `Subscriber` code, parser tests (`collector/tests/test_topic.cpp`); reconnect check manual |
 
 Open housekeeping:
 - Publisher connection/LWT behaviour is only covered by the manual `kill -9` check; no automated test for the `offline` message yet.
+- Subscriber reconnect is only covered by a manual check (`make broker-stop`, then `make broker-up`); no automated test.
+- Collector does not yet handle status topics (`+/+/+/status`) or parse the JSON payload.
 
 ## Definition of done (per issue)
 
