@@ -9,16 +9,18 @@
 struct SubscriberConfig {
 	std::string broker_uri = "tcp://localhost:1883";
 	std::string client_id = "collector";
-	std::string filter = "+/+/+/+/+"; // data topics only, status topics have 4 level
-	int qos = 0; // matches data QoS in docs/topics.md
+	std::string filter =
+	    "+/+/+/+/+"; // data topics only, status topics have 4 level
+	int qos = 0;     // matches data QoS in docs/topics.md
 };
 
-using MessageHandler = std::function<void(const Topic&, const std::string& payload)>;
+using MessageHandler =
+    std::function<void(const Topic&, const std::string& payload)>;
 
 // Connects, subscribes, and keeps running across broker loss:
 // Paho reconnects automatically (1s .. 30s backoff) and connected()
 // re-subscribes, because the session is clean.
-class Subscriber: private virtual mqtt:callback {
+class Subscriber : private virtual mqtt : callback {
 public:
 	Subscriber(SubscriberConfig cfg, MessageHandler handler);
 	~Subscriber() override;
@@ -33,11 +35,11 @@ public:
 
 private:
 	void connected(const std::string& cause) override;
-	void connection_lsot(const std::string& cause) override;
+	void connection_lost(const std::string& cause) override;
 	void message_arrived(mqtt::const_message_ptr msg) override;
 
 	SubscriberConfig cfg_;
 	MessageHandler handler_;
-	mqtt:asnc_client client_;
+	mqtt::async_client client_;
 	bool started_ = false;
 };
