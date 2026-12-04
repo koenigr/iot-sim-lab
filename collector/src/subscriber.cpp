@@ -7,6 +7,13 @@
 #include <thread>
 #include <utility>
 
+namespace {
+void log_drop(collector::Verdict v, const std::string& topic) {
+	std::cerr << "dropped (" << collector::to_string(v) << "): " << topic
+	          << '\n';
+}
+} // namespace
+
 Subscriber::Subscriber(SubscriberConfig cfg, MessageHandler handler)
     : cfg_(std::move(cfg)), handler_(std::move(handler)),
       client_(cfg_.broker_uri, cfg_.client_id) {
@@ -61,11 +68,24 @@ void Subscriber::connection_lost(const std::string& cause) {
 }
 
 void Subscriber::message_arrived(mqtt::const_message_ptr msg) {
-	const auto topic = parse_topic(msg->get_topic());
-	if (!topic) {
-		std::cerr << "dropped message, invalid topic: " << msg->get_topic()
-		          << '\n';
-		return;
+	try {
+		const auto topic = parse_topic(msg->get_topic());
+		if (!topic) {
+			validator_.record(Verdict::BadTopic);
+			log_drop(Verdict::BadTopic, msg->get_topic());
+			return;
+		}
+		Reading r;
+		const auto v = validator_.check(*topic, msg->get_payload_str(),
+		                                std::chrono::system_clock::now(), r);
+		if (v != Verdict::Ok) {
+			log_drop(v, msg->get_topic());
+			return;
+		}
+		handler_(*topic, r);
+	} catch (const std::exception& e) {
+		std::cerr << "message handling failed: " << e.what() << '\n';
+	} catch (...) {
+		std::cerr << "message handling failed: unknown error\n";
 	}
-	handler_(*topic, msg->get_payload_str());
 }
