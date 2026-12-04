@@ -99,7 +99,7 @@ Verdict Validator::validate(const Topic& t, std::string_view payload,
 		    std::chrono::duration_cast<std::chrono::milliseconds>(
 		        now.time_since_epoch())
 		        .count();
-		if (std::llabs(now_ms - ts_ms) > ts_tolerance.count()) {
+		if (std::llabs(now_ms - ts_ms) > kTsToleranceMs) {
 			return Verdict::BadTimestamp;
 		}
 
@@ -112,8 +112,9 @@ Verdict Validator::validate(const Topic& t, std::string_view payload,
 		} else if (s == it->second) {
 			return Verdict::Duplicate;
 		} else if (s < it->second) {
-			if (s > kRestartMaxSeq)
+			if (s > kRestartMaxSeq) {
 				return Verdict::OutOfOrder;
+			}
 			++restarts_;
 			it->second = s;
 		} else {
