@@ -33,7 +33,7 @@ A stream is `site/area/node/sensor/metric`. Rejected messages do not update the 
 
 ## Delivery
 
-The subscription QoS is the upper limit for delivery. Messages sent while the collector is disconnected are lost (clean session).
+The collector subscribes with QoS 0 (`SubscriberConfig::qos`), so even though the publisher sends with QoS 1, messages are delivered at most once. Messages sent while the collector is disconnected are lost (clean session).
 
 ## Summary line
 

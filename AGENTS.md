@@ -23,10 +23,11 @@ stats/include/stats/                  header-only library (ring_buffer, moving_a
 stats/tests/                          GoogleTest, files named test_*.cpp
 stats/bench/stats_bench.cpp           Google Benchmark
 
-collector/src/topic.{hpp,cpp}         parse_topic: topic string to Topic struct, no MQTT dependency (CMake target: topic)
-collector/src/subscriber.{hpp,cpp}    MQTT subscriber (paho-mqtt-cpp): subscribe, reconnect, re-subscribe (CMake target: collector)
-collector/src/main.cpp                prints parsed messages, broker URI via MQTT_URI
-collector/tests/                      topic parser tests (GoogleTest)
+collector/src/topic.{hpp,cpp}         parse_topic: topic string to Topic struct, no MQTT dependency
+collector/src/validator.{hpp,cpp}     Validator: payload schema, value range, timestamp, seq checks, verdict counters (namespace collector; same CMake target: topic)
+collector/src/subscriber.{hpp,cpp}    MQTT subscriber (paho-mqtt-cpp): subscribe, reconnect, re-subscribe, validate, call handler (CMake target: collector)
+collector/src/main.cpp                prints valid readings, summary every 60 s, broker URI via MQTT_URI
+collector/tests/                      topic parser and validator tests (GoogleTest)
 
 deploy/                               docker-compose.yml, mosquitto/mosquitto.conf
 
@@ -38,9 +39,12 @@ scripts/format.sh                     clang-format wrapper
 Dependencies:
 `stats_tests` links `stats` (INTERFACE) + `generator` + `gtest_main`.
 GoogleTest and Google Benchmark come via FetchContent.
+
 `sensor-node` links `generator` + Eclipse Paho MQTT C++
 (`libpaho-mqttpp-dev libpaho-mqtt-dev`; also installed in CI).
-`collector` links `topic` + Eclipse Paho MQTT C++.
+
+`collector` links `topic` + Eclipse Paho MQTT C++. `topic` (parser + validator) links `nlohmann_json` (`nlohmann-json3-dev`; also installed in CI).
+
 `collector_tests` links `topic` + `gtest_main`. `stats` stays dependency-free.
 
 ## Commands
@@ -99,7 +103,8 @@ Benchmarks only count in Release (`-DCMAKE_BUILD_TYPE=Release`, dir `build-rel/`
 - **Collector topics:** subscribes to `+/+/+/+/+` (data only; status topics have 4 levels and do not match), QoS 0 as in `docs/topics.md`.
 - **parse_topic:** exactly 5 non-empty levels, characters `[a-z0-9_-]` only. Anything else returns `std::nullopt`. The subscriber logs and drops messages with an invalid topic.
 - **Reconnect:** clean session, Paho `automatic_reconnect` (1 s to 30 s backoff). `connected()` re-subscribes after every (re)connect. `start()` retries the first connect every 2 s, because Paho only auto-reconnects after a first successful connect.
-- **Handler:** `Subscriber` calls a `MessageHandler` (`std::function<void(const Topic&, const std::string&)>`) per message, so later stages (payload parsing, stats) plug in without changing the subscriber.
+- **Handler:** `Subscriber` validates every message and calls a `MessageHandler` (`std::function<void(const Topic&, const collector::Reading&)>`) only for valid readings, so later stages (stats, storage) plug in without changing the subscriber.
+- **Validator:** checks in this order: JSON schema (`v` = 1, field types, known metric, unit), value range per metric, `ts` within ±5 min of collector time (fixed), `seq`. Verdicts: `ok`, `bad_topic`, `bad_schema`, `out_of_range`, `bad_timestamp`, `duplicate`, `out_of_order`. Rejected messages never update stream state. `seq` gaps are accepted; a drop to `seq <= 3` counts as a node restart (accepted, counted); any other drop is `out_of_order`. Counters are atomic, `summary()` is printed every 60 s and on shutdown. `message_arrived` catches all exceptions: bad input must never crash the collector.
 
 ## Testing conventions
 
@@ -132,12 +137,12 @@ Benchmarks only count in Release (`-DCMAKE_BUILD_TYPE=Release`, dir `build-rel/`
 | # | Task | Status |
 |---|------|--------|
 | 16 | Publisher: new topics, v1 payload, seq, LWT | done: code, payload unit test (`sensor-node/tests/test_payload.cpp`) and `make smoke` round-trip |
-| 17 | Collector: MQTT subscriber and topic parser | done: `topic` + `Subscriber` code, parser tests (`collector/tests/test_topic.cpp`); reconnect check manual |
+| 17 | Collector: MQTT subscriber and topic parser | done: `topic` + `Validator` + `Subscriber` code, tests (`test_topic.cpp`, `test_validator.cpp`); reconnect check manual |
 
 Open housekeeping:
 - Publisher connection/LWT behaviour is only covered by the manual `kill -9` check; no automated test for the `offline` message yet.
 - Subscriber reconnect is only covered by a manual check (`make broker-stop`, then `make broker-up`); no automated test.
-- Collector does not yet handle status topics (`+/+/+/status`) or parse the JSON payload.
+- Collector does not yet handle status topics (`+/+/+/status`); valid readings are only printed, not stored or fed into `stats/`.
 
 ## Definition of done (per issue)
 

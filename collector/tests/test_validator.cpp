@@ -12,7 +12,7 @@ using namespace std::chrono;
 namespace {
 
 constexpr std::int64_t kNowMs = 1'700'000'000'000;
-constexpr std::int64_t kTol = 5 * 60 * 1000;
+constexpr std::int64_t kTol = std::uint64_t{5} * 60 * 1000;
 const auto kNow = system_clock::time_point{milliseconds{kNowMs}};
 const Topic kTopic{"lab", "room1", "node01", "temp01", "temperature"};
 
@@ -35,11 +35,11 @@ TEST(Validator, AcceptsValidMessage) {
 	Validator val;
 	Reading r{};
 	EXPECT_EQ(val.check(kTopic, payload(7, 21.5), kNow, r), Verdict::Ok);
-	EXPECT_EQ(r.seq, 7u);
+	EXPECT_EQ(r.seq, 7U);
 	EXPECT_EQ(r.ts_ms, kNowMs);
 	EXPECT_DOUBLE_EQ(r.value, 21.5);
 	EXPECT_EQ(r.unit, "C");
-	EXPECT_EQ(val.count(Verdict::Ok), 1u);
+	EXPECT_EQ(val.count(Verdict::Ok), 1U);
 }
 
 TEST(Validator, RejectsBadSchema) {
@@ -71,7 +71,7 @@ TEST(Validator, SurvivesGarbagePayloads) {
 	EXPECT_EQ(run(val, "[1,2,3]"), Verdict::BadSchema);
 	EXPECT_EQ(run(val, std::string("\x00\xff\x01", 3)), Verdict::BadSchema);
 	EXPECT_EQ(run(val, std::string(1 << 20, '{')), Verdict::BadSchema);
-	EXPECT_EQ(val.count(Verdict::BadSchema), 5u);
+	EXPECT_EQ(val.count(Verdict::BadSchema), 5U);
 }
 
 TEST(Validator, RejectsOutOfRangeValue) {
@@ -135,9 +135,9 @@ TEST(Validator, CountsAndSummarisesVerdicts) {
 	run(val, payload(1));
 	run(val, payload(1));
 	run(val, "garbage");
-	EXPECT_EQ(val.count(Verdict::Ok), 1u);
-	EXPECT_EQ(val.count(Verdict::Duplicate), 1u);
-	EXPECT_EQ(val.count(Verdict::BadSchema), 1u);
+	EXPECT_EQ(val.count(Verdict::Ok), 1U);
+	EXPECT_EQ(val.count(Verdict::Duplicate), 1U);
+	EXPECT_EQ(val.count(Verdict::BadSchema), 1U);
 	const auto s = val.summary();
 	EXPECT_NE(s.find("ok=1"), std::string::npos);
 	EXPECT_NE(s.find("duplicate=1"), std::string::npos);
