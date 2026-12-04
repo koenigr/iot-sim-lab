@@ -1,6 +1,11 @@
 #include "validator.hpp"
 
 #include <cmath>
+#include <cstdint>
+#include <cstdlib>
+#include <string>
+#include <string_view>
+#include <unordered_map>
 
 #include <nlohmann/json.hpp>
 
@@ -83,55 +88,55 @@ Verdict Validator::validate(const Topic& t, std::string_view payload,
 
 	const auto lim = kLimits.find(t.metric);
 	if (lim == kLimits.end()) {
-		return Verdict::BadSchema; // unknown metric}
-		if (unit->get<std::string>() != lim->second.unit) {
-			return Verdict::BadSchema;
-		}
-
-		const double value = val->get<double>();
-		if (!std::isfinite(value) || value < lim->second.min ||
-		    value > lim->second.max) {
-			return Verdict::OutOfRange;
-		}
-
-		const std::int64_t ts_ms = ts->get<std::int64_t>();
-		const auto now_ms =
-		    std::chrono::duration_cast<std::chrono::milliseconds>(
-		        now.time_since_epoch())
-		        .count();
-		if (std::llabs(now_ms - ts_ms) > kTsToleranceMs) {
-			return Verdict::BadTimestamp;
-		}
-
-		const std::uint64_t s = seq->get<std::uint64_t>();
-		const std::string key = t.site + '/' + t.area + '/' + t.node + '/' +
-		                        t.sensor + '/' + t.metric;
-		const auto it = last_seq_.find(key);
-		if (it == last_seq_.end()) {
-			last_seq_.emplace(key, s);
-		} else if (s == it->second) {
-			return Verdict::Duplicate;
-		} else if (s < it->second) {
-			if (s > kRestartMaxSeq) {
-				return Verdict::OutOfOrder;
-			}
-			++restarts_;
-			it->second = s;
-		} else {
-			it->second = s;
-		}
-
-		out = Reading{s, ts_ms, value, unit->get<std::string>()};
-		return Verdict::Ok;
+		return Verdict::BadSchema; // unknown metric
+	}
+	if (unit->get<std::string>() != lim->second.unit) {
+		return Verdict::BadSchema;
 	}
 
-	std::string Validator::summary() const {
-		std::string s;
-		for (std::size_t i = 0; i < counters_.size(); ++i) {
-			s += std::string(to_string(static_cast<Verdict>(i))) + '=' +
-			     std::to_string(counters_[i].load()) + ' ';
-		}
-		return s + "restarts=" + std::to_string(restarts_.load());
+	const double value = val->get<double>();
+	if (!std::isfinite(value) || value < lim->second.min ||
+	    value > lim->second.max) {
+		return Verdict::OutOfRange;
 	}
+
+	const std::int64_t ts_ms = ts->get<std::int64_t>();
+	const auto now_ms = std::chrono::duration_cast<std::chrono::milliseconds>(
+	                        now.time_since_epoch())
+	                        .count();
+	if (std::llabs(now_ms - ts_ms) > kTsToleranceMs) {
+		return Verdict::BadTimestamp;
+	}
+
+	const std::uint64_t s = seq->get<std::uint64_t>();
+	const std::string key =
+	    t.site + '/' + t.area + '/' + t.node + '/' + t.sensor + '/' + t.metric;
+	const auto it = last_seq_.find(key);
+	if (it == last_seq_.end()) {
+		last_seq_.emplace(key, s);
+	} else if (s == it->second) {
+		return Verdict::Duplicate;
+	} else if (s < it->second) {
+		if (s > kRestartMaxSeq) {
+			return Verdict::OutOfOrder;
+		}
+		++restarts_;
+		it->second = s;
+	} else {
+		it->second = s;
+	}
+
+	out = Reading{s, ts_ms, value, unit->get<std::string>()};
+	return Verdict::Ok;
+}
+
+std::string Validator::summary() const {
+	std::string s;
+	for (std::size_t i = 0; i < counters_.size(); ++i) {
+		s += std::string(to_string(static_cast<Verdict>(i))) + '=' +
+		     std::to_string(counters_[i].load()) + ' ';
+	}
+	return s + "restarts=" + std::to_string(restarts_.load());
+}
 
 } // namespace collector
