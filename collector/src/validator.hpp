@@ -17,7 +17,7 @@ struct Reading {
 	std::string unit;
 };
 
-enum class Verdict {
+enum class Verdict : std::uint8_t {
 	Ok,
 	BadTopic,
 	BadSchema,
