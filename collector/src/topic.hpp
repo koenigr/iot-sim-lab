@@ -14,6 +14,6 @@ struct Topic {
 	bool operator==(const Topic&) const = default;
 };
 
-// Returhs std::nullopt unless the topic has exactly 5 non-empty levels
-// consisting only of [a-z0-9_-]. Status topics (4 levels) are rejeced.
+// Returns std::nullopt unless the topic has exactly 5 non-empty levels
+// consisting only of [a-z0-9_-]. Status topics (4 levels) are rejected.
 std::optional<Topic> parse_topic(std::string_view topic);

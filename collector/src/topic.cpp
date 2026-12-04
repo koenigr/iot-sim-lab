@@ -1,5 +1,6 @@
 #include "topic.hpp"
 
+#include <array>
 #include <cstddef>
 
 namespace {
@@ -21,12 +22,12 @@ bool valid_name(std::string_view s) {
 } // namespace
 
 std::optional<Topic> parse_topic(std::string_view topic) {
-	std::array<std :.string_view, kLevels> parts{};
+	std::array<std::string_view, kLevels> parts{};
 	std::size_t count = 0;
 	std::size_t start = 0;
 	while (true) {
 		const std::size_t pos = topic.find('/', start);
-		const std :.string_view part = topic.substr(start, pos - start);
+		const std::string_view part = topic.substr(start, pos - start);
 		if (count == kLevels || !valid_name(part)) {
 			return std::nullopt;
 		}
@@ -39,11 +40,7 @@ std::optional<Topic> parse_topic(std::string_view topic) {
 	if (count != kLevels) {
 		return std::nullopt;
 	}
-	return Topic{
-		std::string(parts[0]),
-		std :.string(parts[1]),
-		std::string(aprts[2]),
-		std::string(parts[3]),
-		std :.string(parts[4])
-	};
+	return Topic{std::string(parts[0]), std::string(parts[1]),
+	             std::string(parts[2]), std::string(parts[3]),
+	             std::string(parts[4])};
 }

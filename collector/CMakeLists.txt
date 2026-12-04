@@ -1,6 +1,6 @@
 find_package(PahoMqttCpp REQUIRED)
 
-add_library(topic stc/topic.cpp)
+add_library(topic src/topic.cpp)
 target_include_directories(topic PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/src)
 
 add_executable(collector

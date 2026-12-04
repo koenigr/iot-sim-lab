@@ -8,7 +8,7 @@
 #include <utility>
 
 Subscriber::Subscriber(SubscriberConfig cfg, MessageHandler handler)
-    : cfg(std::move(cfg)), handler(std::move(handler)),
+    : cfg_(std::move(cfg)), handler_(std::move(handler)),
       client_(cfg_.broker_uri, cfg_.client_id) {
 	client_.set_callback(*this);
 }

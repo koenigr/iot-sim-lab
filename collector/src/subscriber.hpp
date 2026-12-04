@@ -20,7 +20,7 @@ using MessageHandler =
 // Connects, subscribes, and keeps running across broker loss:
 // Paho reconnects automatically (1s .. 30s backoff) and connected()
 // re-subscribes, because the session is clean.
-class Subscriber : private virtual mqtt : callback {
+class Subscriber : private virtual mqtt::callback {
 public:
 	Subscriber(SubscriberConfig cfg, MessageHandler handler);
 	~Subscriber() override;
