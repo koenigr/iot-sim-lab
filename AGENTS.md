@@ -137,7 +137,8 @@ Benchmarks only count in Release (`-DCMAKE_BUILD_TYPE=Release`, dir `build-rel/`
 | # | Task | Status |
 |---|------|--------|
 | 16 | Publisher: new topics, v1 payload, seq, LWT | done: code, payload unit test (`sensor-node/tests/test_payload.cpp`) and `make smoke` round-trip |
-| 17 | Collector: MQTT subscriber and topic parser | done: `topic` + `Validator` + `Subscriber` code, tests (`test_topic.cpp`, `test_validator.cpp`); reconnect check manual |
+| 17 | Collector: MQTT subscriber and topic parser | done: `topic` + `Subscriber` code, tests (`test_topic.cpp`); reconnect check manual |
+| 18 | Validator | done: `Validator` code and tests: , `test_validator.cpp` |
 
 Open housekeeping:
 - Publisher connection/LWT behaviour is only covered by the manual `kill -9` check; no automated test for the `offline` message yet.
