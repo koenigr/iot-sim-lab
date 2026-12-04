@@ -6,13 +6,14 @@ Hardware-free C++/IoT practice project: simulated sensor nodes publish data via 
 
 | Tool | Needed for | Install (Debian/Ubuntu) |
 |------|------------|-------------------------|
-| C++ compiler (C++17 or newer), `make` | build | `sudo apt install build-essential` |
+| C++ compiler (C++20 or newer), `make` | build | `sudo apt install build-essential` |
 | CMake | build, tests, benchmarks | `sudo apt install cmake` |
 | Docker + Compose v2 | Mosquitto broker (`make broker-*`) | `sudo apt install docker.io docker-compose-v2` |
 | `mosquitto-clients` | `broker-sub`, `broker-pub`, `make smoke` | `sudo apt install mosquitto-clients` |
 | `clang-format` | `make format` | `sudo apt install clang-format` |
 | `pre-commit` | commit hooks | `pip install pre-commit` |
-| Eclipse Paho MQTT C++ | `sensor-node` (MQTT publisher) | `sudo apt install libpaho-mqttpp-dev libpaho-mqtt-dev` |
+| Eclipse Paho MQTT C++ | `sensor-node`, `collector` (MQTT client) | `sudo apt install libpaho-mqttpp-dev libpaho-mqtt-dev` |
+| `clang-tidy-18` | `make tidy`, `make smoke` | `sudo apt install clang-tidy-18` |
 
 GoogleTest and Google Benchmark are used for tests and benchmarks (see `CMakeLists.txt` for how they are fetched).
 
@@ -23,7 +24,7 @@ Add your user to the `docker` group to run Docker without `sudo`:
 ## Structure
 
 - `sensor-node/`: simulated sensor node and data generator (noisy value, noise-free `truth`, `is_anomaly` flag, fixed seed); publishes to MQTT (v1 payload with `seq`, Last Will status). See [sensor-node.md](docs/sensor-node.md).
-- `collector/`: receives and processes the data
+- `collector/`: MQTT subscriber (`+/+/+/+/+`) with topic parser and automatic reconnect; prints each message. Payload parsing, storage and statistics are not connected yet.
 - `stats/`: header-only streaming statistics with tests and benchmarks
 - `deploy/`: docker compose (Mosquitto broker)
 - `docs/`: documentation, glossary
@@ -67,6 +68,8 @@ Google Benchmark, reported as samples/s, including float vs. fixed-point EWMA. R
     make format    # run clang-format
     make bench     # build (Release) and run micro-benchmarks
     make clean     # remove build directory
+    make tidy      # run clang-tidy (needs clang-tidy-18)
+    make smoke     # build, test, tidy, format, bench, broker round-trip
 
 Run `make` to list all targets.
 
@@ -97,6 +100,16 @@ Topics and payload: [topics.md](docs/topics.md)
 
 Check the Last Will: kill the node with `kill -9`. The retained status topic `lab/<area>/<node>/status` switches from `online` to `offline` after the keep-alive timeout.
 
+## Run the collector
+
+    make broker-up
+    make sensor-node                 # terminal 1
+    make collector                   # terminal 2, prints topic and payload
+
+The collector subscribes to `+/+/+/+/+` (data topics only). Messages with an invalid topic are logged and dropped.
+
+Check reconnect: with both running, `make broker-stop`, wait a few seconds, then `make broker-up`. The collector prints `connection lost`, then `connected, subscribing`, and messages resume.
+
 ## Close the broker
 
     make broker-down     # stop and remove containers
@@ -113,3 +126,5 @@ Check the Last Will: kill the node with `kill -9`. The retained status topic `la
     build-rel/stats/stats_bench
     docker compose -f deploy/docker-compose.yml up -d
     docker compose -f deploy/docker-compose.yml down
+    cmake --build build --target collector
+    MQTT_URI=tcp://localhost:1883 build/collector/collector
