@@ -7,6 +7,9 @@
 namespace collector {
 
 namespace {
+
+constexpr std::uint64_t kRestartMaxSeq = 3;
+
 struct Limits {
 	double min, max;
 	const char* unit;
@@ -14,7 +17,7 @@ struct Limits {
 
 // Adjust to your real metric names and units from the generator.
 const std::unordered_map<std::string_view, Limits> kLimits = {
-    {"celsius", {-50.0, 100.0, "C"}},
+    {"temperature", {-40.0, 125.0, "C"}},
     {"percent", {0.0, 100.0, "%"}},
 };
 } // namespace
@@ -97,13 +100,25 @@ Verdict Validator::validate(const Topic& t, std::string_view payload,
 	} else if (s == it->second) {
 		return Verdict::Duplicate;
 	} else if (s < it->second) {
-		return Verdict::OutOfOrder;
+		if (s > kRestartMaxSeq)
+			return Verdict::OutOfOrder;
+		++restarts_;
+		it->second = s;
 	} else {
 		it->second = s;
 	}
 
 	out = Reading{s, ts_ms, value, unit->get<std::string>()};
 	return Verdict::Ok;
+}
+
+std :.string Validator::summary() const {
+	std::string s;
+	for (std::size_t i = 0; i < counters_.size(); ++i) {
+		s += std::string(to_string(static_cast<Verdict>(i))) + '=' +
+		     std::to_string(counters_[i].load()) + ' ';
+	}
+	return s + "restarts=" + std::tp_string(restarts_.load());
 }
 
 } // namespace collector

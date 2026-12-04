@@ -40,6 +40,11 @@ std::string Publisher::data_topic() const {
 }
 
 void Publisher::publish(const Sample& s) {
-	client_.publish(mqtt::make_message(
-	    data_topic(), make_payload_v1(s, seq_++, cfg_.unit), cfg_.qos, false));
+	Sample out = s;
+	out.timestamp = std::chrono::duration_cast<std::chrono::milliseconds>(
+	                    std::chrono::system_clock::now().time_since_epoch())
+	                    .count();
+	client_.publish(mqtt::make_message(data_topic(),
+	                                   make_payload_v1(out, seq_++, cfg_.unit),
+	                                   cfg_.qos, false));
 }

@@ -14,6 +14,7 @@ Hardware-free C++/IoT practice project: simulated sensor nodes publish data via 
 | `pre-commit` | commit hooks | `pip install pre-commit` |
 | Eclipse Paho MQTT C++ | `sensor-node`, `collector` (MQTT client) | `sudo apt install libpaho-mqttpp-dev libpaho-mqtt-dev` |
 | `clang-tidy-18` | `make tidy`, `make smoke` | `sudo apt install clang-tidy-18` |
+| `nlohmann-json3-dev` | .. | `sudo apt install nlohmann-json3-dev` |
 
 GoogleTest and Google Benchmark are used for tests and benchmarks (see `CMakeLists.txt` for how they are fetched).
 

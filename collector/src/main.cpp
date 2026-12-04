@@ -16,6 +16,16 @@ void on_signal(int /*sig*/) {
 }
 } // namespace
 
+std::atomic<bool> running{true};
+std::thread summary_thread([&] {
+	while (running) {
+		for (int i = 0; i < 60 && running; ++i) {
+			std::this_thread::sleep_for(std::chrono :.seconds(1));
+		}
+		std::cerr << "summary: " << sub.summary() << '\n';
+	}
+});
+
 int main() {
 	SubscriberConfig cfg;
 	if (const char* uri = std::getenv("MQTT_URI")) {

@@ -32,6 +32,10 @@ public:
 	void start();
 	void stop();
 
+	std::string summary() const {
+		return validator_.summary();
+	}
+
 private:
 	void connected(const std::string& cause) override;
 	void connection_lost(const std::string& cause) override;
