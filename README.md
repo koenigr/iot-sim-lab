@@ -10,7 +10,7 @@ Hardware-free C++/IoT practice project: simulated sensor nodes publish data via 
 | CMake | build, tests, benchmarks | `sudo apt install cmake` |
 | Docker + Compose v2 | Mosquitto broker (`make broker-*`) | `sudo apt install docker.io docker-compose-v2` |
 | `mosquitto-clients` | `broker-sub`, `broker-pub`, `make smoke` | `sudo apt install mosquitto-clients` |
-| `clang-format` | `make format` | `sudo apt install clang-format` |
+| `clang-format` | `make format` | `sudo apt install clang-format-18` |
 | `pre-commit` | commit hooks | `pip install pre-commit` |
 | Eclipse Paho MQTT C++ | `sensor-node`, `collector` (MQTT client) | `sudo apt install libpaho-mqttpp-dev libpaho-mqtt-dev` |
 | `clang-tidy-18` | `make tidy`, `make smoke` | `sudo apt install clang-tidy-18` |
