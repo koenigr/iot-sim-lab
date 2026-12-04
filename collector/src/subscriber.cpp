@@ -71,14 +71,14 @@ void Subscriber::message_arrived(mqtt::const_message_ptr msg) {
 	try {
 		const auto topic = parse_topic(msg->get_topic());
 		if (!topic) {
-			validator_.record(Verdict::BadTopic);
-			log_drop(Verdict::BadTopic, msg->get_topic());
+			validator_.record(collector::Verdict::BadTopic);
+			log_drop(collector::Verdict::BadTopic, msg->get_topic());
 			return;
 		}
-		Reading r;
+		collector::Reading r;
 		const auto v = validator_.check(*topic, msg->get_payload_str(),
 		                                std::chrono::system_clock::now(), r);
-		if (v != Verdict::Ok) {
+		if (v != collector::Verdict::Ok) {
 			log_drop(v, msg->get_topic());
 			return;
 		}

@@ -15,7 +15,8 @@ struct SubscriberConfig {
 	int qos = 0;     // matches data QoS in docs/topics.md
 };
 
-using MessageHandler = std::function<void(const Topic&, const Reading&)>;
+using MessageHandler =
+    std::function<void(const Topic&, const collector::Reading&)>;
 
 // Connects, subscribes, and keeps running across broker loss:
 // Paho reconnects automatically (1s .. 30s backoff) and connected()
@@ -44,7 +45,7 @@ private:
 
 	SubscriberConfig cfg_;
 	MessageHandler handler_;
-	Validator validator_;
+	collector::Validator validator_;
 	mqtt::async_client client_;
 	bool started_ = false;
 };
