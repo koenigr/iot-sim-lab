@@ -5,6 +5,7 @@
 #include <string>
 
 #include "topic.hpp"
+#include "validator.hpp"
 
 struct SubscriberConfig {
 	std::string broker_uri = "tcp://localhost:1883";

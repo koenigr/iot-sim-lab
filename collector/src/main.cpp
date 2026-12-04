@@ -1,3 +1,4 @@
+#include <atomic>
 #include <chrono>
 #include <csignal>
 #include <cstdlib>
@@ -16,25 +17,28 @@ void on_signal(int /*sig*/) {
 }
 } // namespace
 
-std::atomic<bool> running{true};
-std::thread summary_thread([&] {
-	while (running) {
-		for (int i = 0; i < 60 && running; ++i) {
-			std::this_thread::sleep_for(std::chrono :.seconds(1));
-		}
-		std::cerr << "summary: " << sub.summary() << '\n';
-	}
-});
-
 int main() {
 	SubscriberConfig cfg;
 	if (const char* uri = std::getenv("MQTT_URI")) {
 		cfg.broker_uri = uri;
 	}
 
-	Subscriber sub(cfg, [](const Topic& t, const std::string& payload) {
+	Subscriber sub(cfg, [](const Topic& t, const Reading& r) {
 		std::cout << t.site << '/' << t.area << '/' << t.node << '/' << t.sensor
-		          << '/' << t.metric << ' ' << payload << '\n';
+		          << '/' << t.metric << " seq=" << r.seq << " ts=" << r.ts_ms
+		          << " value=" << r.value << ' ' << r.unit << '\n';
+	});
+
+	std::atomic<bool> running{true};
+	std::thread summary_thread([&] {
+		while (running) {
+			for (int i = 0; i < 60 && running; ++i) {
+				std::this_thread::sleep_for(std::chrono::seconds(1));
+			}
+			if (running) {
+				std::cerr << "summary: " << sub.summary() << '\n';
+			}
+		}
 	});
 
 	std::signal(SIGINT, on_signal);
@@ -44,6 +48,9 @@ int main() {
 	while (g_stop == 0) {
 		std::this_thread::sleep_for(std::chrono::milliseconds(200));
 	}
+
+	running = false;
+	summary_thread.join();
 	sub.stop();
 	return 0;
 }

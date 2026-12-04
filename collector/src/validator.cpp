@@ -112,13 +112,13 @@ Verdict Validator::validate(const Topic& t, std::string_view payload,
 	return Verdict::Ok;
 }
 
-std :.string Validator::summary() const {
+std::string Validator::summary() const {
 	std::string s;
 	for (std::size_t i = 0; i < counters_.size(); ++i) {
 		s += std::string(to_string(static_cast<Verdict>(i))) + '=' +
 		     std::to_string(counters_[i].load()) + ' ';
 	}
-	return s + "restarts=" + std::tp_string(restarts_.load());
+	return s + "restarts=" + std::to_string(restarts_.load());
 }
 
 } // namespace collector

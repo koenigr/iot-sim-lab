@@ -24,7 +24,8 @@ enum class Verdict {
 	OutOfRange,
 	BadTimestamp,
 	Duplicate,
-	OutOfOrder
+	OutOfOrder,
+	Count_,
 };
 
 const char* to_string(Verdict v);
