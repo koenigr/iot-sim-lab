@@ -105,6 +105,7 @@ Benchmarks only count in Release (`-DCMAKE_BUILD_TYPE=Release`, dir `build-rel/`
 - **Reconnect:** clean session, Paho `automatic_reconnect` (1 s to 30 s backoff). `connected()` re-subscribes after every (re)connect. `start()` retries the first connect every 2 s, because Paho only auto-reconnects after a first successful connect.
 - **Handler:** `Subscriber` validates every message and calls a `MessageHandler` (`std::function<void(const Topic&, const collector::Reading&)>`) only for valid readings, so later stages (stats, storage) plug in without changing the subscriber.
 - **Validator:** checks in this order: JSON schema (`v` = 1, field types, known metric, unit), value range per metric, `ts` within ±5 min of collector time (fixed), `seq`. Verdicts: `ok`, `bad_topic`, `bad_schema`, `out_of_range`, `bad_timestamp`, `duplicate`, `out_of_order`. Rejected messages never update stream state. `seq` gaps are accepted; a drop to `seq <= 3` counts as a node restart (accepted, counted); any other drop is `out_of_order`. Counters are atomic, `summary()` is printed every 60 s and on shutdown. `message_arrived` catches all exceptions: bad input must never crash the collector.
+- **Timestamps:** `Reading` keeps source time `ts_ms` (from the payload) and ingest time `ingest_ms` (collector clock, read once per message and passed into `Validator::check`). Both are Unix epoch ms from `system_clock`, never `steady_clock`.
 
 ## Testing conventions
 

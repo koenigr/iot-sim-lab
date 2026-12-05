@@ -10,11 +10,18 @@
 #include "topic.hpp"
 
 namespace collector {
+
+// Times: `ts_ms` is the source time (sample time set by the sensor node),
+// `ingest_ms` is the collector time when the message arrived. Both are Unix
+// epoch milliseconds from system_clock, so they are comparable (latency,
+// clock skew). `ingest_ms` is read once per message by the caller and passed
+// to Validator::check; the same value is used for the +-5 min check.
 struct Reading {
 	std::uint64_t seq = 0;
 	std::int64_t ts_ms = 0;
 	double value = 0.0;
 	std::string unit;
+	std::int64_t ingest_ms = 0;
 };
 
 enum class Verdict : std::uint8_t {

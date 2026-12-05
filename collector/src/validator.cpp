@@ -126,7 +126,11 @@ Verdict Validator::validate(const Topic& t, std::string_view payload,
 		it->second = s;
 	}
 
-	out = Reading{s, ts_ms, value, unit->get<std::string>()};
+	out = Reading{.seq = s,
+	              .ts_ms = ts_ms,
+	              .value = value,
+	              .unit = unit->get<std::string>(),
+	              .ingest_ms = now_ms};
 	return Verdict::Ok;
 }
 

@@ -26,7 +26,8 @@ int main() {
 	Subscriber sub(cfg, [](const Topic& t, const collector::Reading& r) {
 		std::cout << t.site << '/' << t.area << '/' << t.node << '/' << t.sensor
 		          << '/' << t.metric << " seq=" << r.seq << " ts=" << r.ts_ms
-		          << " value=" << r.value << ' ' << r.unit << '\n';
+		          << " value=" << r.value << ' ' << r.unit << ' '
+		          << "ingest=" << r.ingest_ms << '\n';
 	});
 
 	std::atomic<bool> running{true};

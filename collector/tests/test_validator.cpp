@@ -42,6 +42,15 @@ TEST(Validator, AcceptsValidMessage) {
 	EXPECT_EQ(val.count(Verdict::Ok), 1U);
 }
 
+TEST(Validator, KeepsSourceAndIngestTime) {
+	Validator val;
+	Reading r{};
+	EXPECT_EQ(val.check(kTopic, payload(1, 21.5, kNowMs - 1500), kNow, r),
+	          Verdict::Ok);
+	EXPECT_EQ(r.ts_ms, kNowMs - 1500);
+	EXPECT_EQ(r.ingest_ms, kNowMs);
+}
+
 TEST(Validator, RejectsBadSchema) {
 	Validator val;
 	EXPECT_EQ(run(val, R"({"v":1,"ts":1,"value":1.0,"unit":"C"})"),
