@@ -6,7 +6,7 @@ Guidance for coding agents working in `iot-sim-lab`.
 
 Hardware-free C++/IoT practice project that resembles embedded work: a simulated sensor node publishes data over MQTT, a collector processes and stores it, and a dashboard shows the result. Everything runs without hardware (Docker, Mosquitto).
 
-Current scope: **Phase 3, Collector + Storage + Dashboard** ([milestone](https://github.com/koenigr/iot-sim-lab/milestone/2)). The collector subscribes to the sensor-node topics (v1 payload, `seq`, node status via Last Will), the streaming statistics from Phase 2 (`stats/`) are its processing building blocks, results are written to InfluxDB. Metrics and a smoke test. Phase 2 is finished; its status table below is kept for reference.
+Current scope: **Phase 3, Collector + Storage + Dashboard** ([milestone](https://github.com/koenigr/iot-sim-lab/milestone/2)). The collector subscribes to the sensor-node topics (v1 payload, `seq`, node status via Last Will), the streaming statistics from Phase 2 (`stats/`) are its processing building blocks, results are written to InfluxDB, the collector exposes counters on `/metrics`, and CI runs an end-to-end smoke test. Phase 2 is finished; its status table below is kept for reference.
 
 Rule for all docs, README and commit messages: **only claim what is provable in the repo** (code, test, benchmark, doc). No buzzwords without evidence.
 
@@ -31,7 +31,7 @@ collector/src/influx/batch_writer.{hpp,cpp}   influx::BatchWriter (own thread, b
 collector/src/influx/http_sender.{hpp,cpp}    influx::HttpSender (cpp-httplib behind a pimpl) and InfluxConfig::from_env (CMake target: influx_http)
 collector/src/metrics_server.{hpp,cpp}  MetricsServer: GET /metrics (Prometheus text) via httplib on its own thread (CMake target: metrics_http)
 collector/src/subscriber.{hpp,cpp}    MQTT subscriber (paho-mqtt-cpp): subscribe, reconnect, re-subscribe, validate, call handler (CMake target: collector)
-collector/src/main.cpp                valid readings -> SeriesStats -> BatchWriter, summary every 60 s, config via env (MQTT_URI, ZSCORE_THRESHOLD, INFLUX_*)
+collector/src/main.cpp                valid readings -> SeriesStats -> BatchWriter, summary every 60 s, config via env (MQTT_URI, ZSCORE_THRESHOLD, INFLUX_*). `collector` also links `metrics_http` (`MetricsServer`), which links `Threads::Threads` and, privately, `httplib::httplib`.
 collector/tests/                      topic parser, validator, series stats, line protocol and batch writer tests (GoogleTest)
 
 deploy/                               docker-compose.yml (mosquitto, influxdb, grafana), mosquitto/mosquitto.conf, grafana/ (provisioning/datasources, provisioning/dashboards, dashboards/iot-sim-lab.json), .env.example (copy to .env, gitignored)
@@ -53,6 +53,8 @@ GoogleTest, Google Benchmark and cpp-httplib (v0.18.3) come via FetchContent.
 
 `collector_tests` links `topic` + `gtest_main`. `influx_tests` links `influx_core` + `gtest_main` (no httplib, no network). `stats` stays dependency-free.
 
+`collector` also links `metrics_http` (`MetricsServer`), which links `Threads::Threads` and, privately, `httplib::httplib`.
+
 ## Commands
 
 ```
@@ -69,10 +71,11 @@ make broker-pub     # mosquitto_pub, TOPIC=... MSG=...
 make sensor-node    # build and run the publisher against localhost:1883
 make broker-sub     # mosquitto_sub, TOPIC=lab/# (-v)
 make collector      # build and run the subscriber against localhost:1883
+make smoke-influx   # compose up, publish a test message, read it back from InfluxDB, check /metrics counters
 pre-commit run --all-files
 ```
 
-InfluxDB: `cd deploy && cp .env.example .env` (set `INFLUX_PASSWORD`, `INFLUX_TOKEN`), then `docker compose up -d mosquitto influxdb`. The collector exits at start if `INFLUX_URL`, `INFLUX_ORG`, `INFLUX_BUCKET` or `INFLUX_TOKEN` is missing, so export them first (`set -a; source deploy/.env; set +a`). Credentials in `.env` are only read on the first start with an empty volume; after changing them run `docker compose down -v`.
+InfluxDB: `cd deploy && cp .env.example .env` (set `INFLUX_PASSWORD`, `INFLUX_TOKEN`), then `docker compose up -d mosquitto influxdb`. The collector exits at start if `INFLUX_URL`, `INFLUX_ORG`, `INFLUX_BUCKET` or `INFLUX_TOKEN` is missing, `make` loads `deploy/.env` (`-include` plus `export` in the Makefile), so `make collector` needs no manual exports. Outside of make use `set -a; source deploy/.env; set +a`. `.env` needs `INFLUX_URL`, `INFLUX_ORG`, `INFLUX_BUCKET`, `INFLUX_TOKEN`, `INFLUX_PASSWORD`, `GRAFANA_PASSWORD`; no spaces around `=`, no quotes (Make and Compose both read it). Credentials in `.env` are only read on the first start with an empty volume; after changing them run `docker compose down -v`.
 
 Direct filter run: `build/stats/stats_tests --gtest_filter='GroundTruth.*'`
 
@@ -84,6 +87,7 @@ Benchmarks only count in Release (`-DCMAKE_BUILD_TYPE=Release`, dir `build-rel/`
 - **clang-tidy** (`.clang-tidy`): `bugprone-*`, `clang-analyzer-*`, `cppcoreguidelines-*`, `modernize-*`, `performance-*`, `readability-*`; disabled: trailing return types, magic numbers, pointer arithmetic. `HeaderFilterRegex` covers `sensor-node/` and `collector/` only, so `stats/` headers are not tidy-checked yet. Minimum variable name length: 2.
 - **pre-commit:** `trailing-whitespace`, `end-of-file-fixer`, `check-yaml`, `check-added-large-files`, `mixed-line-ending`, `clang-format` (mirrors-clang-format v18.1.8). Install once per clone: `pre-commit install`.
 - Hooks that modify files fail the first commit: `git add -A` and commit again.
+- **Influx smoke test:** CI step runs `scripts/smoke_influx.sh` (needs `mosquitto-clients`). It binds ports 1883, 8086 and 9100, so no other step may keep the stack running.
 
 ## Code rules
 
@@ -98,6 +102,7 @@ Benchmarks only count in Release (`-DCMAKE_BUILD_TYPE=Release`, dir `build-rel/`
 - Payload contains `v`, `ts`, `value`, `unit`, `seq`. `truth` and `is_anomaly` are test-only and are never published.
 - Indentation in C++ is tabs. YAML uses spaces.
 - Never commit `deploy/.env` and never log `INFLUX_TOKEN`.
+- Classes with a virtual or non-default destructor declare all four copy/move operations (`= delete`), trivial getters are `[[nodiscard]]`, data members are private, every `if`/`else` has braces, no C arrays, no `snprintf` (clang-tidy findings hit in `influx/`).
 
 ## Design decisions (keep consistent)
 
@@ -118,8 +123,10 @@ Benchmarks only count in Release (`-DCMAKE_BUILD_TYPE=Release`, dir `build-rel/`
 - **Timestamps:** `Reading` keeps source time `ts_ms` (from the payload) and ingest time `ingest_ms` (collector clock, read once per message and passed into `Validator::check`). Both are Unix epoch ms from `system_clock`, never `steady_clock`.
 - **Series stats:** key `site/area/node/sensor/metric` via `series_key(Topic)`, shared with the Validator. Per series one `MovingAverage<double, 8>`, one `Ewma<double>` (alpha 0.2) and one `ZScoreDetector`, created on the first valid reading. `SeriesStats::update` returns a `SeriesResult` (key, `ts_ms`, `ingest_ms`, value, `ma`, `ewma`, `z`, `anomaly`) and stores nothing; one mutex guards the map because the handler runs on the Paho thread. The z-score threshold defaults to 3.0, is set via env `ZSCORE_THRESHOLD` and must be finite and > 0 (`SeriesStats` throws `std::invalid_argument` otherwise). `ma` and `ewma` receive every value, including anomalies. `feed_anomalies` stays false, so the detector does not adapt after a permanent level shift.
 - **InfluxDB schema:** InfluxDB 2.x HTTP API (`POST /api/v2/write?org=..&bucket=..&precision=ns`, header `Authorization: Token ..`). Measurement `reading`; tags `site`, `area`, `node`, `sensor`; fields `value`, `avg` (= `SeriesResult::ma`), `ewma`, `anomaly` (integer `0i`/`1i`); timestamp = source `ts_ms` * 1e6. `z` and `ingest_ms` are not written. Tag values are escaped (`,` `=` space). Points with NaN/inf are skipped (`to_line` returns `std::nullopt`), because line protocol cannot represent them.
-- **BatchWriter:** `enqueue` only appends to a queue (max 10000 lines, oldest dropped when full); a worker thread sends batches of up to 500 lines, or whatever is queued after 1 s (`WriterConfig`). Retry with exponential backoff (200 ms up to 10 s, 5 attempts) on status 0 (network error), 429 and 5xx; other 4xx are not retried. After the last attempt or on a 4xx the batch is dropped and counted (`written()`, `dropped()`, shown in the summary line as `influx_written`/`influx_dropped`). The destructor drains the queue and joins the thread. `Sender` is an interface so tests run with a fake sender and no network.
+- **BatchWriter:** `enqueue` only appends to a queue (max 10000 lines, oldest dropped when full); a worker thread sends batches of up to 500 lines, or whatever is queued after 1 s (`WriterConfig`). Retry with exponential backoff (200 ms up to 10 s, 5 attempts) on status 0 (network error), 429 and 5xx; other 4xx are not retried. After the last attempt or on a 4xx the batch is dropped and counted (`written()`, `dropped()` and write_errors() (one per failed attempt), shown in the summary line as `influx_written`/`influx_dropped`). The destructor drains the queue and joins the thread. `Sender` is an interface so tests run with a fake sender and no network.
 - **Influx config and lifetime:** `InfluxConfig::from_env` reads `INFLUX_URL`, `INFLUX_ORG`, `INFLUX_BUCKET`, `INFLUX_TOKEN` and throws if one is missing, so it is called inside `main()`, not at namespace scope. In `main()` the `BatchWriter` is declared before the `Subscriber`, so it is destroyed after it and no handler call can reach a destroyed writer.
+- **Metrics:** counters come from the Validator (received = sum of all verdicts, invalid = received - ok) and the BatchWriter (written, write errors, dropped). `MetricsServer` listens on 0.0.0.0:`METRICS_PORT` (default 9100, 0 = off). It is declared after the Subscriber and BatchWriter in `main()`, so it is destroyed first and the render callback never touches a destroyed object.
+- **Grafana:** datasource and dashboard are provisioned from `deploy/grafana/` (`allowUiUpdates` off, edit the JSON file). Node status is derived from the newest reading per node (red above 10 s), not from the status topic.
 
 ## Testing conventions
 
@@ -130,6 +137,7 @@ Benchmarks only count in Release (`-DCMAKE_BUILD_TYPE=Release`, dir `build-rel/`
   - Metrics: precision = TP / (TP + FP), recall = TP / (TP + FN). Pinned result for seed 42: TP=21, FP=0, FN=0.
 - `std::normal_distribution` is not bit-exact across standard libraries, so pinned counts may differ on other toolchains; if CI differs from local, loosen to bounds instead of exact counts.
 - `test_batch_writer.cpp` uses a scripted `FakeSender` and short intervals (ms); wait with a polling helper and timeout, never a fixed sleep.
+- `scripts/smoke_influx.sh` uses throwaway credentials, publishes with rising `seq` until the point appears (QoS 0 loses messages sent before the subscription), polls the counters instead of reading them once, and tears everything down with `down -v` on exit.
 
 ## Phase 2 status (done, reference)
 
@@ -157,22 +165,24 @@ Benchmarks only count in Release (`-DCMAKE_BUILD_TYPE=Release`, dir `build-rel/`
 | 18 | Validator | done: `Validator` code and tests: , `test_validator.cpp` |
 | 19 | Collector: timestamps and per-series statistics | done: `ingest_ms` in `Reading`, `SeriesStats` code and tests (`test_series_stats.cpp`) |
 | 20 | Collector: anomaly flag | done: `ZScoreDetector` per series, configurable threshold, tests in `test_series_stats.cpp` |
-| 21 | InfluxDB in Compose and writer | in progress: `influxdb` service, `influx/` writer, tests (`test_line_protocol.cpp`, `test_batch_writer.cpp`), `docs/collector.md`; data checked manually in the InfluxDB UI |
+| 21 | InfluxDB in Compose and writer | done: `influxdb` service, `influx/` writer, tests (`test_line_protocol.cpp`, `test_batch_writer.cpp`), `docs/collector.md`; data checked manually in the InfluxDB UI |
 | 22 | Grafana provisioning and dashboard | done: `deploy/grafana/`, dashboard with raw/filter/anomaly/node-status/message-rate panels, `docs/grafana.md` |
+| 23 | Collector self-metrics and smoke test in CI | done: `/metrics` counters, `scripts/smoke_influx.sh`, CI step |
 
 Open housekeeping:
 - Publisher connection/LWT behaviour is only covered by the manual `kill -9` check; no automated test for the `offline` message yet.
 - Subscriber reconnect is only covered by a manual check (`make broker-stop`, then `make broker-up`); no automated test.
 - Collector does not yet handle status topics (`+/+/+/status`).
-- Influx writing is only checked manually against a real InfluxDB; automated tests use a fake sender.
+- Influx writing is covered end to end by make smoke-influx; unit tests use a fake sender.
 - `metric` is not an InfluxDB tag (schema from issue #21), so two metrics of the same sensor with the same timestamp would overwrite each other. Not an issue while the publisher sends one metric per sensor.
 - No Dockerfile and no Compose service for the collector yet; it runs from `build/collector/collector`.
 - Dashboard JSON is only checked manually in the Grafana UI.
+- MetricsServer has no unit test; it is only covered by make smoke-influx.
 
 ## Definition of done (per issue)
 
 1. Code in the path named by the issue, test registered in CMake.
-2. `make smoke`  passes, CI-Actions pass.
+2. `make smoke` passes, CI-Actions pass.
 3. Design decision documented (header comment or in `docs/`).
 4. Commit message ends with `Closes #N`.
 
