@@ -1,4 +1,6 @@
 #include "series_stats.hpp"
+#include <cmath>
+#include <stdexcept>
 
 namespace collector {
 
@@ -18,6 +20,12 @@ SeriesResult SeriesStats::update(const Topic& t, const Reading& r) {
 	res.z = zr.z;
 	res.anomaly = zr.is_anomaly;
 	return res;
+}
+
+SeriesStats::SeriesStats(double z_threshold) : z_threshold_(z_threshold) {
+	if (!std::isfinite(z_threshold) || z_threshold <= 0.0) {
+		throw std::invalid_argument("z_threshold must be finite and > 0");
+	}
 }
 
 } // namespace collector

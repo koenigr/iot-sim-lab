@@ -27,8 +27,7 @@ struct SeriesResult {
 
 class SeriesStats {
 public:
-	explicit SeriesStats(double z_threshold = 3.0) : z_threshold_(z_threshold) {
-	}
+	explicit SeriesStats(double z_threshold = 3.0);
 	SeriesResult update(const Topic& t, const Reading& r);
 
 private:
