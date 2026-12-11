@@ -35,10 +35,21 @@ A stream is `site/area/node/sensor/metric`. Rejected messages do not update the 
 
 The collector subscribes with QoS 0 (`SubscriberConfig::qos`), so even though the publisher sends with QoS 1, messages are delivered at most once. Messages sent while the collector is disconnected are lost (clean session).
 
-## Summary line
+## InfluxDB output
 
-    summary: ok=5982 bad_topic=0 bad_schema=3 out_of_range=41 bad_timestamp=0 duplicate=0 out_of_order=0 restarts=1
+Every accepted reading is run through the statistics (moving average, EWMA, z-score) and written to InfluxDB 2.x via the HTTP API (line protocol).
 
-## Tests
+| Variable | Meaning |
+|----------|---------|
+| `INFLUX_URL` | e.g. `http://localhost:8086` |
+| `INFLUX_ORG` | InfluxDB organization |
+| `INFLUX_BUCKET` | target bucket |
+| `INFLUX_TOKEN` | API token (never logged) |
 
-    ctest --test-dir build -R 'TopicParser|Validator' --output-on-failure
+The collector exits at start if one of them is missing.
+
+Line format:
+
+    reading,site=lab,area=room1,node=node01,sensor=temp01 value=21.5,avg=21.25,ewma=21,anomaly=0i 1765411200000000000
+
+- Measurement `reading`. Tags: `site`, `area`, `node`, `sensor`. Fields: `value`, `avg` (moving average), `ewma`, `anomaly`

@@ -1,3 +1,6 @@
+#influxdb
+.env
+
 # Prerequisites
 *.d
 
