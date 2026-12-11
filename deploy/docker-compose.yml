@@ -23,15 +23,5 @@ services:
       interval: 5s
       retries: 10
 
-  collector:
-    # ...
-    environment:
-      INFLUX_URL: http://influxdb:8086
-      INFLUX_ORG: ${INFLUX_ORG:-iot-sim-lab}
-      INFLUX_BUCKET: ${INFLUX_BUCKET:-sensors}
-      INFLUX_TOKEN: ${INFLUX_TOKEN}
-    depends_on:
-      influxdb: { condition: service_healthy }
-
 volumes:
   influxdb-data:
