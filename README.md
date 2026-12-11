@@ -113,18 +113,13 @@ Check the Last Will: kill the node with `kill -9`. The retained status topic `la
 
 ## Run the collector
 
-The collector needs the InfluxDB settings in its environment and exits at start if one is missing:
-
-    set -a; source deploy/.env; set +a
-    export INFLUX_URL=http://localhost:8086 INFLUX_ORG=iot-sim-lab INFLUX_BUCKET=sensors
-
-Then:
+The collector needs the InfluxDB settings (`INFLUX_URL`, `INFLUX_ORG`, `INFLUX_BUCKET`, `INFLUX_TOKEN`) and exits at start if one is missing. `make` loads them from `deploy/.env` (`cp deploy/.env.example deploy/.env` once). Outside of `make`, load the file yourself: `set -a; source deploy/.env; set +a`.
 
     make broker-up
     make sensor-node                 # terminal 1
     make collector                   # terminal 2, prints each valid reading with ma, ewma and anomaly
 
-The collector subscribes to `+/+/+/+/+` (data topics only). Each message is validated (topic, payload schema, value range, timestamp, `seq`). Invalid messages are logged and dropped, and a counter summary is printed every 60 s and on shutdown.
+The collector subscribes to `+/+/+/+/+` (data topics only). Each message is validated (topic, payload schema, value range, timestamp, `seq`). Invalid messages are logged and dropped, and a counter summary is printed every 60 s and on shutdown. Counters are also served at `http://localhost:9100/metrics` (`METRICS_PORT`, `0` = off).
 
 Each valid reading is fed into a moving average (window 8) and an EWMA (alpha 0.2) of its series. The output shows `ts` (sensor time) and `ingest` (collector time), both Unix epoch ms.
 

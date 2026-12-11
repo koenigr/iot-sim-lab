@@ -64,12 +64,9 @@ Local setup:
 
     cd deploy
     cp .env.example .env        # set INFLUX_PASSWORD, INFLUX_TOKEN and GRAFANA_PASSWORD
-    docker compose up -d mosquitto influxdb
     cd ..
-    set -a; source deploy/.env; set +a
-    export INFLUX_URL=http://localhost:8086 INFLUX_ORG=iot-sim-lab INFLUX_BUCKET=sensors
-    export MQTT_URI=tcp://localhost:1883
-    ./build/collector/collector
+    make broker-up
+    make collector              # make loads deploy/.env
 
 Data is visible at `http://localhost:8086` (Data Explorer, bucket `sensors`, measurement `reading`) and in the Grafana dashboard ([grafana.md](grafana.md)).
 
