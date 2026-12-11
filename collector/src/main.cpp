@@ -5,6 +5,7 @@
 #include <iostream>
 #include <thread>
 
+#include "series_stats.hpp"
 #include "subscriber.hpp"
 
 namespace {
@@ -23,7 +24,10 @@ int main() {
 		cfg.broker_uri = uri;
 	}
 
-	Subscriber sub(cfg, [](const Topic& t, const collector::Reading& r) {
+	collector::SeriesStats stats;
+
+	Subscriber sub(cfg, [&stats](const Topic& t, const collector::Reading& r) {
+		const auto res = stats.update(t, r);
 		std::cout << t.site << '/' << t.area << '/' << t.node << '/' << t.sensor
 		          << '/' << t.metric << " seq=" << r.seq << " ts=" << r.ts_ms
 		          << " value=" << r.value << ' ' << r.unit << ' '
