@@ -67,8 +67,14 @@ for i in $(seq 0 39); do
 done
 [[ $found -eq 1 ]] || fail "point not found in InfluxDB"
 
-metrics=$(curl -sf "http://localhost:$METRICS_PORT/metrics")
+metrics=""
+for _ in $(seq 1 10); do
+	metrics=$(curl -sf "http://localhost:$METRICS_PORT/metrics" || true)
+	grep -Eq '^collector_influx_written_total [1-9]' <<<"$metrics" && break
+	sleep 1
+done
 echo "$metrics"
+
 grep -Eq '^collector_messages_received_total [1-9]' <<<"$metrics" || fail "received counter is 0"
 grep -Eq '^collector_influx_written_total [1-9]' <<<"$metrics" || fail "written counter is 0"
 grep -Eq '^collector_influx_write_errors_total 0$' <<<"$metrics" || fail "write errors reported"
