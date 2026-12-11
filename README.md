@@ -1,6 +1,6 @@
 # iot-sim-lab
 
-Hardware-free C++/IoT practice project: simulated sensor nodes publish data via MQTT to a collector.
+Hardware-free C++/IoT practice project: simulated sensor nodes publish data via MQTT to a collector, which writes the results to InfluxDB.
 
 ## Requirements
 
@@ -8,7 +8,8 @@ Hardware-free C++/IoT practice project: simulated sensor nodes publish data via 
 |------|------------|-------------------------|
 | C++ compiler (C++20 or newer), `make` | build | `sudo apt install build-essential` |
 | CMake | build, tests, benchmarks | `sudo apt install cmake` |
-| Docker + Compose v2 | Mosquitto broker (`make broker-*`) | `sudo apt install docker.io docker-compose-v2` |
+| `git` + network access | FetchContent (GoogleTest, Google Benchmark, cpp-httplib) | `sudo apt install git` |
+| Docker + Compose v2 | Mosquitto broker and InfluxDB (`make broker-*`) | `sudo apt install docker.io docker-compose-v2` |
 | `mosquitto-clients` | `broker-sub`, `broker-pub`, `make smoke` | `sudo apt install mosquitto-clients` |
 | `clang-format` | `make format` | `sudo apt install clang-format-18` |
 | `pre-commit` | commit hooks | `pip install pre-commit` |
@@ -16,7 +17,7 @@ Hardware-free C++/IoT practice project: simulated sensor nodes publish data via 
 | `clang-tidy-18` | `make tidy`, `make smoke` | `sudo apt install clang-tidy-18` |
 | `nlohmann-json3-dev` | `collector` (JSON payload parsing) | `sudo apt install nlohmann-json3-dev` |
 
-GoogleTest and Google Benchmark are used for tests and benchmarks (see `CMakeLists.txt` for how they are fetched).
+GoogleTest, Google Benchmark and cpp-httplib (InfluxDB HTTP client) are fetched by CMake (see `CMakeLists.txt` and `collector/CMakeLists.txt`).
 
 Add your user to the `docker` group to run Docker without `sudo`:
 
@@ -25,9 +26,9 @@ Add your user to the `docker` group to run Docker without `sudo`:
 ## Structure
 
 - `sensor-node/`: simulated sensor node and data generator (noisy value, noise-free `truth`, `is_anomaly` flag, fixed seed); publishes to MQTT (v1 payload with `seq`, Last Will status). See [sensor-node.md](docs/sensor-node.md).
-- `collector/`: MQTT subscriber (`+/+/+/+/+`) with topic parser, payload validator and automatic reconnect; keeps source and ingest time per reading and prints a moving average, an EWMA and a z-score anomaly flag per series (`site/area/node/sensor/metric`). Storage is not connected yet. See [collector.md](docs/collector.md)
+- `collector/`: MQTT subscriber (`+/+/+/+/+`) with topic parser, payload validator and automatic reconnect; keeps source and ingest time per reading, computes a moving average, an EWMA and a z-score anomaly flag per series (`site/area/node/sensor/metric`) and writes them to InfluxDB in batches (flush interval, retry). See [collector.md](docs/collector.md)
 - `stats/`: header-only streaming statistics with tests and benchmarks
-- `deploy/`: docker compose (Mosquitto broker)
+- `deploy/`: docker compose (Mosquitto broker, InfluxDB), `.env.example`
 - `docs/`: documentation, glossary
 - `AGENTS.md`: conventions and commands for coding agents
 
@@ -79,9 +80,18 @@ Pre-commit hooks (once per clone):
     pip install pre-commit
     pre-commit install
 
-## Start the broker
+## Start the broker and InfluxDB
+
+One-time setup: create the credentials file (`deploy/.env` is gitignored) and set `INFLUX_PASSWORD` and `INFLUX_TOKEN`:
+
+    cp deploy/.env.example deploy/.env
+
+Then:
 
     make broker-up
+    curl localhost:8086/health       # "status":"pass"
+
+InfluxDB reads user, password, org, bucket and token from `.env` only on its first start with an empty volume. After changing them: `docker compose -f deploy/docker-compose.yml down -v`.
 
 ## Test the broker
 
@@ -103,6 +113,13 @@ Check the Last Will: kill the node with `kill -9`. The retained status topic `la
 
 ## Run the collector
 
+The collector needs the InfluxDB settings in its environment and exits at start if one is missing:
+
+    set -a; source deploy/.env; set +a
+    export INFLUX_URL=http://localhost:8086 INFLUX_ORG=iot-sim-lab INFLUX_BUCKET=sensors
+
+Then:
+
     make broker-up
     make sensor-node                 # terminal 1
     make collector                   # terminal 2, prints each valid reading with ma, ewma and anomaly
@@ -116,6 +133,12 @@ The anomaly flag comes from a z-score detector per series (first 10 samples are 
     ZSCORE_THRESHOLD=2.5 make collector
 
 Check reconnect: with both running, `make broker-stop`, wait a few seconds, then `make broker-up`. The collector prints `connection lost`, then `connected, subscribing`, and messages resume. It also retries with backoff if the broker is down at startup.
+
+## Check the data in InfluxDB
+
+Open `http://localhost:8086`, log in with user `admin` and the `INFLUX_PASSWORD` from `deploy/.env`, then Data Explorer, bucket `sensors`, measurement `reading`. Tags: `site`, `area`, `node`, `sensor`. Fields: `value`, `avg`, `ewma`, `anomaly`.
+
+The summary line of the collector shows `influx_written` and `influx_dropped`. Details (batching, retry, line format): [collector.md](docs/collector.md)
 
 ## Close the broker
 
