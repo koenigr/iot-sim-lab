@@ -14,7 +14,7 @@ FILES := $(shell find . -type f \( -name "*.cpp" -o -name "*.hpp" \) -not -path 
 .PHONY: help configure build sensor-node test tests format clean \
         broker-up broker-down broker-stop broker-sub broker-pub \
         bench-build bench tabs smoke tidy tidy-changed bench bench-build \
-        collector
+        collector smoke-influx
 
 help:  ## Show this help
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | \
@@ -114,3 +114,6 @@ smoke:  ## Smoke-test all important targets (build, test, tidy, bench, broker + 
 	rm -f $$out;
 	$(MAKE) --no-print-directory broker-stop; \
 	echo "==> smoke OK"
+
+smoke-influx: build
+	./scripts/smoke_influx.sh

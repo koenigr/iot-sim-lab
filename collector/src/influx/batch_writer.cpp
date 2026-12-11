@@ -70,6 +70,8 @@ bool BatchWriter::send_with_retry(const std::string& body) {
 			return true;
 		}
 
+		++write_errors_;
+
 		const bool retryable = status == 0 || status == 429 || status >= 500;
 		std::cerr << "influx write failed: status=" << status
 		          << " attempt=" << attempt << '\n';

@@ -38,6 +38,10 @@ public:
 		return validator_.summary();
 	}
 
+	[[nodiscard]] const collector::Validator& validator() const {
+		return validator_;
+	}
+
 private:
 	void connected(const std::string& cause) override;
 	void connection_lost(const std::string& cause) override;

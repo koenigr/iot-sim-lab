@@ -52,6 +52,12 @@ public:
 		return dropped_;
 	}
 
+	[[nodiscard]] std::uint64_t write_errors() const {
+		return write_errors_;
+	}
+
+	std::atomic<std::uint64_t> write_errors_{0};
+
 private:
 	void run();
 	bool send_with_retry(const std::string& body);

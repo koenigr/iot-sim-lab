@@ -21,3 +21,8 @@ jobs:
       - run: cmake -B build -DENABLE_CLANG_TIDY=ON
       - run: cmake --build build
       - run: ctest --test-dir build --output-on-failure
+
+      - name: Influx smoke test
+        run: |
+          sudo apt-get install -y mosquitto-clients
+          ./scripts/smoke_influx.sh

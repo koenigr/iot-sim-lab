@@ -27,10 +27,15 @@ target_link_libraries(influx_core PUBLIC Threads::Threads)
 add_library(influx_http src/influx/http_sender.cpp)
 target_link_libraries(influx_http PUBLIC influx_core PRIVATE httplib::httplib)
 
+add_library(metrics_http src/metrics_server.cpp)
+target_include_directories(metrics_http PUBLIC src)
+target_compile_features(metrics_http PUBLIC cxx_std_20)
+target_link_libraries(metrics_http PUBLIC Threads::Threads PRIVATE httplib::httplib)
+
 add_executable(collector
 	src/main.cpp
 	src/subscriber.cpp
 )
-target_link_libraries(collector PRIVATE topic influx_core influx_http PahoMqttCpp::paho-mqttpp3)
+target_link_libraries(collector PRIVATE topic influx_core influx_http metrics_http PahoMqttCpp::paho-mqttpp3)
 
 add_subdirectory(tests)
