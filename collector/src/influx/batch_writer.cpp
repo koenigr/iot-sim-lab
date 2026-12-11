@@ -1,5 +1,5 @@
-// batch_writer.cpp
 #include "batch_writer.hpp"
+
 #include <algorithm>
 #include <iostream>
 
@@ -11,7 +11,7 @@ BatchWriter::BatchWriter(WriterConfig cfg, std::unique_ptr<Sender> sender)
 
 BatchWriter::~BatchWriter() {
 	{
-		std::lock_guard lk(mu_);
+		const std::lock_guard lk(mu_);
 		stop_ = true;
 	}
 	cv_.notify_all();
@@ -20,7 +20,7 @@ BatchWriter::~BatchWriter() {
 
 void BatchWriter::enqueue(std::string line) {
 	{
-		std::lock_guard lk(mu_);
+		const std::lock_guard lk(mu_);
 		if (queue_.size() >= cfg_.max_queue) {
 			queue_.pop_front();
 			++dropped_;
@@ -46,16 +46,19 @@ void BatchWriter::run() {
 				queue_.pop_front();
 			}
 			lk.unlock();
-			if (send_with_retry(body))
+			if (send_with_retry(body)) {
 				written_ += n;
-			else
+			} else {
 				dropped_ += n;
+			}
 			lk.lock();
-			if (!stop_ && queue_.size() < cfg_.batch_size)
-				break; // wait for next flush
+			if (!stop_ && queue_.size() < cfg_.batch_size) {
+				break; // wait for the next flush
+			}
 		}
-		if (stop_ && queue_.empty())
+		if (stop_ && queue_.empty()) {
 			return;
+		}
 	}
 }
 
@@ -63,19 +66,19 @@ bool BatchWriter::send_with_retry(const std::string& body) {
 	auto backoff = cfg_.backoff_initial;
 	for (int attempt = 1; attempt <= cfg_.max_attempts; ++attempt) {
 		const int status = sender_->post(body);
-		if (status >= 200 && status < 300)
+		if (status >= 200 && status < 300) {
 			return true;
+		}
 
 		const bool retryable = status == 0 || status == 429 || status >= 500;
 		std::cerr << "influx write failed: status=" << status
 		          << " attempt=" << attempt << '\n';
-		if (!retryable || attempt == cfg_.max_attempts)
+		if (!retryable || attempt == cfg_.max_attempts) {
 			return false;
+		}
 
 		std::unique_lock lk(mu_);
-		if (cv_.wait_for(lk, backoff, [this] { return stop_; })) {
-			// shutting down: one last try without waiting
-		}
+		static_cast<void>(cv_.wait_for(lk, backoff, [this] { return stop_; }));
 		backoff = std::min(backoff * 2, cfg_.backoff_max);
 	}
 	return false;

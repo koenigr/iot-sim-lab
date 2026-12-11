@@ -17,6 +17,10 @@ class HttpSender : public Sender {
 public:
 	explicit HttpSender(const InfluxConfig& cfg);
 	~HttpSender() override;
+	HttpSender(const HttpSender&) = delete;
+	HttpSender& operator=(const HttpSender&) = delete;
+	HttpSender(HttpSender&&) = delete;
+	HttpSender& operator=(HttpSender&&) = delete;
 	int post(const std::string& body) override;
 
 private:

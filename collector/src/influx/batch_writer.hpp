@@ -1,5 +1,5 @@
-// batch_writer.hpp
 #pragma once
+
 #include <atomic>
 #include <chrono>
 #include <condition_variable>
@@ -14,7 +14,13 @@
 namespace influx {
 
 struct Sender {
+	Sender() = default;
 	virtual ~Sender() = default;
+	Sender(const Sender&) = delete;
+	Sender& operator=(const Sender&) = delete;
+	Sender(Sender&&) = delete;
+	Sender& operator=(Sender&&) = delete;
+
 	virtual int
 	post(const std::string& body) = 0; // HTTP status, 0 = network error
 };
@@ -31,16 +37,18 @@ struct WriterConfig {
 class BatchWriter {
 public:
 	BatchWriter(WriterConfig cfg, std::unique_ptr<Sender> sender);
-	~BatchWriter(); // drains queue, joins thread
+	~BatchWriter(); // drains the queue, joins the thread
 	BatchWriter(const BatchWriter&) = delete;
 	BatchWriter& operator=(const BatchWriter&) = delete;
+	BatchWriter(BatchWriter&&) = delete;
+	BatchWriter& operator=(BatchWriter&&) = delete;
 
 	void enqueue(std::string line);
 
-	std::uint64_t written() const {
+	[[nodiscard]] std::uint64_t written() const {
 		return written_;
 	}
-	std::uint64_t dropped() const {
+	[[nodiscard]] std::uint64_t dropped() const {
 		return dropped_;
 	}
 
@@ -54,8 +62,9 @@ private:
 	std::condition_variable cv_;
 	std::deque<std::string> queue_;
 	bool stop_ = false;
-	std::atomic<std::uint64_t> written_{0}, dropped_{0};
-	std::thread worker_;
+	std::atomic<std::uint64_t> written_{0};
+	std::atomic<std::uint64_t> dropped_{0};
+	std::thread worker_; // declared last: starts after all other members exist
 };
 
 } // namespace influx

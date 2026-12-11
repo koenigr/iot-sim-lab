@@ -1,16 +1,19 @@
-// line_protocol.cpp
 #include "line_protocol.hpp"
+
 #include <cmath>
-#include <cstdio>
+#include <limits>
+#include <locale>
+#include <sstream>
 
 namespace influx {
 
 std::string escape_tag(std::string_view s) {
 	std::string out;
 	out.reserve(s.size());
-	for (char c : s) {
-		if (c == ',' || c == '=' || c == ' ')
+	for (const char c : s) {
+		if (c == ',' || c == '=' || c == ' ') {
 			out.push_back('\\');
+		}
 		out.push_back(c);
 	}
 	return out;
@@ -18,19 +21,19 @@ std::string escape_tag(std::string_view s) {
 
 std::optional<std::string> to_line(const Point& p) {
 	if (!std::isfinite(p.value) || !std::isfinite(p.avg) ||
-	    !std::isfinite(p.ewma))
+	    !std::isfinite(p.ewma)) {
 		return std::nullopt; // line protocol has no NaN/inf
+	}
 
-	char fields[160];
-	std::snprintf(fields, sizeof fields,
-	              "value=%.17g,avg=%.17g,ewma=%.17g,anomaly=%di", p.value,
-	              p.avg, p.ewma, p.anomaly ? 1 : 0);
-
-	std::string line =
-	    "reading,site=" + escape_tag(p.site) + ",area=" + escape_tag(p.area) +
-	    ",node=" + escape_tag(p.node) + ",sensor=" + escape_tag(p.sensor) +
-	    ' ' + fields + ' ' + std::to_string(p.ts_ns);
-	return line;
+	std::ostringstream out;
+	out.imbue(std::locale::classic()); // always '.' as decimal separator
+	out.precision(std::numeric_limits<double>::max_digits10);
+	out << "reading,site=" << escape_tag(p.site)
+	    << ",area=" << escape_tag(p.area) << ",node=" << escape_tag(p.node)
+	    << ",sensor=" << escape_tag(p.sensor) << " value=" << p.value
+	    << ",avg=" << p.avg << ",ewma=" << p.ewma
+	    << ",anomaly=" << (p.anomaly ? 1 : 0) << "i " << p.ts_ns;
+	return out.str();
 }
 
 } // namespace influx

@@ -11,15 +11,16 @@ namespace influx {
 namespace {
 
 std::string url_encode(std::string_view s) {
-	static constexpr char hex[] = "0123456789ABCDEF";
+	static constexpr std::string_view hex = "0123456789ABCDEF";
 	std::string out;
-	for (unsigned char c : s) {
-		if (std::isalnum(c) || c == '-' || c == '_' || c == '.' || c == '~') {
+	for (const unsigned char c : s) {
+		if (std::isalnum(c) != 0 || c == '-' || c == '_' || c == '.' ||
+		    c == '~') {
 			out.push_back(static_cast<char>(c));
 		} else {
 			out.push_back('%');
-			out.push_back(hex[c >> 4]);
-			out.push_back(hex[c & 0xF]);
+			out.push_back(hex[static_cast<std::size_t>(c >> 4U)]);
+			out.push_back(hex[static_cast<std::size_t>(c & 0xFU)]);
 		}
 	}
 	return out;
@@ -27,8 +28,9 @@ std::string url_encode(std::string_view s) {
 
 std::string require_env(const char* name) {
 	const char* v = std::getenv(name);
-	if (!v || !*v)
+	if (v == nullptr || *v == '\0') {
 		throw std::runtime_error(std::string(name) + " not set");
+	}
 	return v;
 }
 
