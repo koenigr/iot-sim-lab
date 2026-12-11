@@ -25,9 +25,10 @@ stats/bench/stats_bench.cpp           Google Benchmark
 
 collector/src/topic.{hpp,cpp}         parse_topic: topic string to Topic struct, no MQTT dependency
 collector/src/validator.{hpp,cpp}     Validator: payload schema, value range, timestamp, seq checks, verdict counters (namespace collector; same CMake target: topic)
+collector/src/series_stats.{hpp,cpp}  SeriesStats: per-series MovingAverage and Ewma, SeriesResult with ts_ms and ingest_ms (namespace collector; same CMake target: topic)
 collector/src/subscriber.{hpp,cpp}    MQTT subscriber (paho-mqtt-cpp): subscribe, reconnect, re-subscribe, validate, call handler (CMake target: collector)
 collector/src/main.cpp                prints valid readings, summary every 60 s, broker URI via MQTT_URI
-collector/tests/                      topic parser and validator tests (GoogleTest)
+collector/tests/                      topic parser, validator and series stats tests (GoogleTest)
 
 deploy/                               docker-compose.yml, mosquitto/mosquitto.conf
 
@@ -43,7 +44,7 @@ GoogleTest and Google Benchmark come via FetchContent.
 `sensor-node` links `generator` + Eclipse Paho MQTT C++
 (`libpaho-mqttpp-dev libpaho-mqtt-dev`; also installed in CI).
 
-`collector` links `topic` + Eclipse Paho MQTT C++. `topic` (parser + validator) links `nlohmann_json` (`nlohmann-json3-dev`; also installed in CI).
+`collector` links `topic` + Eclipse Paho MQTT C++. `topic` (parser + validator + series stats) links `nlohmann_json` (`nlohmann-json3-dev`; also installed in CI) and `stats`.
 
 `collector_tests` links `topic` + `gtest_main`. `stats` stays dependency-free.
 
@@ -106,6 +107,7 @@ Benchmarks only count in Release (`-DCMAKE_BUILD_TYPE=Release`, dir `build-rel/`
 - **Handler:** `Subscriber` validates every message and calls a `MessageHandler` (`std::function<void(const Topic&, const collector::Reading&)>`) only for valid readings, so later stages (stats, storage) plug in without changing the subscriber.
 - **Validator:** checks in this order: JSON schema (`v` = 1, field types, known metric, unit), value range per metric, `ts` within ±5 min of collector time (fixed), `seq`. Verdicts: `ok`, `bad_topic`, `bad_schema`, `out_of_range`, `bad_timestamp`, `duplicate`, `out_of_order`. Rejected messages never update stream state. `seq` gaps are accepted; a drop to `seq <= 3` counts as a node restart (accepted, counted); any other drop is `out_of_order`. Counters are atomic, `summary()` is printed every 60 s and on shutdown. `message_arrived` catches all exceptions: bad input must never crash the collector.
 - **Timestamps:** `Reading` keeps source time `ts_ms` (from the payload) and ingest time `ingest_ms` (collector clock, read once per message and passed into `Validator::check`). Both are Unix epoch ms from `system_clock`, never `steady_clock`.
+- **Series stats:** key `site/area/node/sensor/metric` via `series_key(Topic)`, shared with the Validator. Per series one `MovingAverage<double, 8>` and one `Ewma<double>` (alpha 0.2), created on the first valid reading. `SeriesStats::update` returns a `SeriesResult` (key, `ts_ms`, `ingest_ms`, value, `ma`, `ewma`) and stores nothing; one mutex guards the map because the handler runs on the Paho thread.
 
 ## Testing conventions
 
@@ -140,11 +142,12 @@ Benchmarks only count in Release (`-DCMAKE_BUILD_TYPE=Release`, dir `build-rel/`
 | 16 | Publisher: new topics, v1 payload, seq, LWT | done: code, payload unit test (`sensor-node/tests/test_payload.cpp`) and `make smoke` round-trip |
 | 17 | Collector: MQTT subscriber and topic parser | done: `topic` + `Subscriber` code, tests (`test_topic.cpp`); reconnect check manual |
 | 18 | Validator | done: `Validator` code and tests: , `test_validator.cpp` |
+| 19 | Collector: timestamps and per-series statistics | done: `ingest_ms` in `Reading`, `SeriesStats` code and tests (`test_series_stats.cpp`) |
 
 Open housekeeping:
 - Publisher connection/LWT behaviour is only covered by the manual `kill -9` check; no automated test for the `offline` message yet.
 - Subscriber reconnect is only covered by a manual check (`make broker-stop`, then `make broker-up`); no automated test.
-- Collector does not yet handle status topics (`+/+/+/status`); valid readings are only printed, not stored or fed into `stats/`.
+- Collector does not yet handle status topics (`+/+/+/status`); results of `SeriesStats` are only printed, not stored.
 
 ## Definition of done (per issue)
 
