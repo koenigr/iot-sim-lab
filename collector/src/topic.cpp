@@ -39,3 +39,8 @@ std::optional<Topic> parse_topic(std::string_view topic) {
 	             std::string(parts[2]), std::string(parts[3]),
 	             std::string(parts[4])};
 }
+
+std::string series_key(const Topic& t) {
+	return t.site + '/' + t.area + '/' + t.node + '/' + t.sensor + '/' +
+	       t.metric;
+}

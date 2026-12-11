@@ -27,7 +27,7 @@ public:
 
 private:
 	struct State {
-		stats::MovingAverage<8> ma;
+		stats::MovingAverage<double, 8> ma;
 		stats::Ewma ewma{0.2};
 	} std::mutex mu_;
 	std::map<std::string, State> series_;
