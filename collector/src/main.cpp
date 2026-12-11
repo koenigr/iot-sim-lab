@@ -24,14 +24,21 @@ int main() {
 		cfg.broker_uri = uri;
 	}
 
-	collector::SeriesStats stats;
+	double z_threshold = 3.0;
+
+	if (const char* env = std::getenv("ZSCORE_THRESHOLD")) {
+		z_threshold = std::stod(env);
+	}
+
+	collector::SeriesStats stats(z_threshold);
 
 	Subscriber sub(cfg, [&stats](const Topic& t, const collector::Reading& r) {
 		const auto res = stats.update(t, r);
 		std::cout << t.site << '/' << t.area << '/' << t.node << '/' << t.sensor
 		          << '/' << t.metric << " seq=" << r.seq << " ts=" << r.ts_ms
 		          << " value=" << r.value << ' ' << r.unit << ' '
-		          << "ingest=" << r.ingest_ms << '\n';
+		          << "ingest=" << r.ingest_ms << " anomaly=" << res.anomaly
+		          << '\n';
 	});
 
 	std::atomic<bool> running{true};
