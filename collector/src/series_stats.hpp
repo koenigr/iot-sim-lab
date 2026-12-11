@@ -9,7 +9,6 @@
 #include <stats/moving_average.hpp>
 #include <stats/zscore_detector.hpp>
 
-#include "stats/zscore_detector.hpp"
 #include "topic.hpp"
 #include "validator.hpp"
 
