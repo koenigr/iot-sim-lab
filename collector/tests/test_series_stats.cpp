@@ -10,11 +10,10 @@ namespace {
 
 const Topic kTopic{"lab", "room1", "node01", "temp01", "temperature"};
 
-Reading reading(double value, std::int64_t ts = 1000,
-                std::int64_t ingest = 1500) {
+Reading reading(double value) {
 	Reading r{};
-	r.ts_ms = ts;
-	r.ingest_ms = ingest;
+	r.ts_ms = 1000;
+	r.ingest_ms = 1500;
 	r.value = value;
 	r.unit = "C";
 	return r;
@@ -49,7 +48,7 @@ TEST(SeriesStats, SeriesAreIndependent) {
 
 TEST(SeriesStats, KeepsKeyAndTimes) {
 	SeriesStats st;
-	const auto res = st.update(kTopic, reading(20.0, 1000, 1500));
+	const auto res = st.update(kTopic, reading(20.0));
 	EXPECT_EQ(res.key, "lab/room1/node01/temp01/temperature");
 	EXPECT_EQ(res.ts_ms, 1000);
 	EXPECT_EQ(res.ingest_ms, 1500);
