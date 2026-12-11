@@ -56,8 +56,6 @@ public:
 		return write_errors_;
 	}
 
-	std::atomic<std::uint64_t> write_errors_{0};
-
 private:
 	void run();
 	bool send_with_retry(const std::string& body);
@@ -70,6 +68,7 @@ private:
 	bool stop_ = false;
 	std::atomic<std::uint64_t> written_{0};
 	std::atomic<std::uint64_t> dropped_{0};
+	std::atomic<std::uint64_t> write_errors_{0};
 	std::thread worker_; // declared last: starts after all other members exist
 };
 

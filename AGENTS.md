@@ -6,7 +6,7 @@ Guidance for coding agents working in `iot-sim-lab`.
 
 Hardware-free C++/IoT practice project that resembles embedded work: a simulated sensor node publishes data over MQTT, a collector processes and stores it, and a dashboard shows the result. Everything runs without hardware (Docker, Mosquitto).
 
-Current scope: **Phase 3, Collector + Storage + Dashboard** ([milestone](https://github.com/koenigr/iot-sim-lab/milestone/2)). The collector subscribes to the sensor-node topics (v1 payload, `seq`, node status via Last Will), the streaming statistics from Phase 2 (`stats/`) are its processing building blocks, results are written to InfluxDB. Phase 2 is finished; its status table below is kept for reference.
+Current scope: **Phase 3, Collector + Storage + Dashboard** ([milestone](https://github.com/koenigr/iot-sim-lab/milestone/2)). The collector subscribes to the sensor-node topics (v1 payload, `seq`, node status via Last Will), the streaming statistics from Phase 2 (`stats/`) are its processing building blocks, results are written to InfluxDB. Metrics and a smoke test. Phase 2 is finished; its status table below is kept for reference.
 
 Rule for all docs, README and commit messages: **only claim what is provable in the repo** (code, test, benchmark, doc). No buzzwords without evidence.
 
@@ -29,15 +29,17 @@ collector/src/series_stats.{hpp,cpp}  SeriesStats: per-series MovingAverage, Ewm
 collector/src/influx/line_protocol.{hpp,cpp}  influx::Point, escape_tag, to_line: Point to InfluxDB line protocol, no network dependency (CMake target: influx_core)
 collector/src/influx/batch_writer.{hpp,cpp}   influx::BatchWriter (own thread, bounded queue, flush interval, retry) and the influx::Sender interface (CMake target: influx_core)
 collector/src/influx/http_sender.{hpp,cpp}    influx::HttpSender (cpp-httplib behind a pimpl) and InfluxConfig::from_env (CMake target: influx_http)
+collector/src/metrics_server.{hpp,cpp}  MetricsServer: GET /metrics (Prometheus text) via httplib on its own thread (CMake target: metrics_http)
 collector/src/subscriber.{hpp,cpp}    MQTT subscriber (paho-mqtt-cpp): subscribe, reconnect, re-subscribe, validate, call handler (CMake target: collector)
 collector/src/main.cpp                valid readings -> SeriesStats -> BatchWriter, summary every 60 s, config via env (MQTT_URI, ZSCORE_THRESHOLD, INFLUX_*)
 collector/tests/                      topic parser, validator, series stats, line protocol and batch writer tests (GoogleTest)
 
 deploy/                               docker-compose.yml (mosquitto, influxdb, grafana), mosquitto/mosquitto.conf, grafana/ (provisioning/datasources, provisioning/dashboards, dashboards/iot-sim-lab.json), .env.example (copy to .env, gitignored)
 
-docs/                                 glossary.md, streaming-stats.md (Phase 2 notes), topics.md (topic scheme, payload), sensor-node.md (component overview), collector.md (collector overview, InfluxDB output).
+docs/                                 glossary.md, streaming-stats.md (Phase 2 notes), topics.md (topic scheme, payload), sensor-node.md (component overview), collector.md (collector overview, InfluxDB output), grafana.md.
 
 scripts/format.sh                     clang-format wrapper
+scripts/smoke_influx.sh  end-to-end smoke test (compose up, publish, query InfluxDB, check counters).
 ```
 
 Dependencies:
