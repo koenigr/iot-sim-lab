@@ -3,8 +3,11 @@
 #include <csignal>
 #include <cstdlib>
 #include <iostream>
+#include <memory>
 #include <thread>
 
+#include "influx/http_sender.hpp"
+#include "line_protocol.hpp"
 #include "series_stats.hpp"
 #include "subscriber.hpp"
 
@@ -32,14 +35,35 @@ int main() {
 
 	collector::SeriesStats stats(z_threshold);
 
-	Subscriber sub(cfg, [&stats](const Topic& t, const collector::Reading& r) {
-		const auto res = stats.update(t, r);
-		std::cout << t.site << '/' << t.area << '/' << t.node << '/' << t.sensor
-		          << '/' << t.metric << " seq=" << r.seq << " ts=" << r.ts_ms
-		          << " value=" << r.value << ' ' << r.unit << ' '
-		          << "ingest=" << r.ingest_ms << " anomaly=" << res.anomaly
-		          << '\n';
-	});
+	// Declared before `sub` so it is destroyed after it: no enqueue after
+	// destruction.
+	influx::BatchWriter writer(
+	    influx::WriterConfig{},
+	    std::make_unique<influx::HttpSender>(influx::InfluxConfig::from_env()));
+
+	Subscriber sub(
+	    cfg, [&stats, &writer](const Topic& t, const collector::Reading& r) {
+		    const auto res = stats.update(t, r);
+		    std::cout << t.site << '/' << t.area << '/' << t.node << '/'
+		              << t.sensor << '/' << t.metric << " seq=" << r.seq
+		              << " ts=" << r.ts_ms << " value=" << r.value << ' '
+		              << r.unit << ' ' << "ingest=" << r.ingest_ms
+		              << " anomaly=" << res.anomaly << '\n';
+
+		    influx::Point p;
+		    p.site = t.site;
+		    p.area = t.area;
+		    p.node = t.node;
+		    p.sensor = t.sensor;
+		    p.value = res.value;
+		    p.avg = res.ma;
+		    p.ewma = res.ewma;
+		    p.anomaly = res.anomaly;
+		    p.ts_ns = res.ts_ms * 1'000'000;
+		    if (auto line = influx::to_line(p)) {
+			    writer.enqueue(std::move(*line));
+		    }
+	    });
 
 	std::atomic<bool> running{true};
 	std::thread summary_thread([&] {
@@ -48,7 +72,9 @@ int main() {
 				std::this_thread::sleep_for(std::chrono::seconds(1));
 			}
 			if (running) {
-				std::cerr << "summary: " << sub.summary() << '\n';
+				std::cerr << "summary: " << sub.summary()
+				          << " influx_written=" << writer.written()
+				          << " influx_dropped=" << writer.dropped() << '\n';
 			}
 		}
 	});
