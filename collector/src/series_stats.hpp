@@ -28,9 +28,10 @@ public:
 private:
 	struct State {
 		stats::MovingAverage<double, 8> ma;
-		stats::Ewma ewma{0.2};
-	} std::mutex mu_;
+		stats::Ewma<double> ewma{0.2};
+	};
+	std::mutex mu_;
 	std::map<std::string, State> series_;
-}
+};
 
 } // namespace collector

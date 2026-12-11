@@ -51,3 +51,7 @@ TEST(SeriesStats, KeepsKeyAndTimes) {
 	SeriesStats st;
 	const auto res = st.update(kTopic, reading(20.0, 1000, 1500));
 	EXPECT_EQ(res.key, "lab/room1/node01/temp01/temperature");
+	EXPECT_EQ(res.ts_ms, 1000);
+	EXPECT_EQ(res.ingest_ms, 1500);
+	EXPECT_DOUBLE_EQ(res.value, 20.0);
+}
