@@ -1,3 +1,6 @@
+-include deploy/.env
+export
+
 BUILD_DIR ?= build
 COMPOSE   := docker compose -f deploy/docker-compose.yml
 SUB_TOPIC ?= lab/\#

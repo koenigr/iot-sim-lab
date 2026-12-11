@@ -33,7 +33,7 @@ collector/src/subscriber.{hpp,cpp}    MQTT subscriber (paho-mqtt-cpp): subscribe
 collector/src/main.cpp                valid readings -> SeriesStats -> BatchWriter, summary every 60 s, config via env (MQTT_URI, ZSCORE_THRESHOLD, INFLUX_*)
 collector/tests/                      topic parser, validator, series stats, line protocol and batch writer tests (GoogleTest)
 
-deploy/                               docker-compose.yml (mosquitto, influxdb), mosquitto/mosquitto.conf, .env.example (copy to .env, which is gitignored)
+deploy/                               docker-compose.yml (mosquitto, influxdb, grafana), mosquitto/mosquitto.conf, grafana/ (provisioning/datasources, provisioning/dashboards, dashboards/iot-sim-lab.json), .env.example (copy to .env, gitignored)
 
 docs/                                 glossary.md, streaming-stats.md (Phase 2 notes), topics.md (topic scheme, payload), sensor-node.md (component overview), collector.md (collector overview, InfluxDB output).
 
@@ -156,6 +156,7 @@ Benchmarks only count in Release (`-DCMAKE_BUILD_TYPE=Release`, dir `build-rel/`
 | 19 | Collector: timestamps and per-series statistics | done: `ingest_ms` in `Reading`, `SeriesStats` code and tests (`test_series_stats.cpp`) |
 | 20 | Collector: anomaly flag | done: `ZScoreDetector` per series, configurable threshold, tests in `test_series_stats.cpp` |
 | 21 | InfluxDB in Compose and writer | in progress: `influxdb` service, `influx/` writer, tests (`test_line_protocol.cpp`, `test_batch_writer.cpp`), `docs/collector.md`; data checked manually in the InfluxDB UI |
+| 22 | Grafana provisioning and dashboard | done: `deploy/grafana/`, dashboard with raw/filter/anomaly/node-status/message-rate panels, `docs/grafana.md` |
 
 Open housekeeping:
 - Publisher connection/LWT behaviour is only covered by the manual `kill -9` check; no automated test for the `offline` message yet.
@@ -164,7 +165,7 @@ Open housekeeping:
 - Influx writing is only checked manually against a real InfluxDB; automated tests use a fake sender.
 - `metric` is not an InfluxDB tag (schema from issue #21), so two metrics of the same sensor with the same timestamp would overwrite each other. Not an issue while the publisher sends one metric per sensor.
 - No Dockerfile and no Compose service for the collector yet; it runs from `build/collector/collector`.
-- No Grafana dashboard yet.
+- Dashboard JSON is only checked manually in the Grafana UI.
 
 ## Definition of done (per issue)
 

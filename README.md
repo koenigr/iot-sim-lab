@@ -140,6 +140,12 @@ Open `http://localhost:8086`, log in with user `admin` and the `INFLUX_PASSWORD`
 
 The summary line of the collector shows `influx_written` and `influx_dropped`. Details (batching, retry, line format): [collector.md](docs/collector.md)
 
+## Dashboard
+
+    cd deploy && docker compose up -d grafana
+
+Open `http://localhost:3000` (user `admin`, password `GRAFANA_PASSWORD` from `deploy/.env`), dashboard `iot-sim-lab`. Details: [grafana.md](docs/grafana.md)
+
 ## Close the broker
 
     make broker-down     # stop and remove containers
