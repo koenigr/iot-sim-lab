@@ -32,7 +32,7 @@ collector/tests/                      topic parser, validator and series stats t
 
 deploy/                               docker-compose.yml, mosquitto/mosquitto.conf
 
-docs/                                 glossary.md, streaming-stats.md (Phase 2 notes), topics.md (topic scheme, payload), sensor-node.md (component overview).
+docs/                                 glossary.md, streaming-stats.md (Phase 2 notes), topics.md (topic scheme, payload), sensor-node.md (component overview), collector.md (collector overview).
 
 scripts/format.sh                     clang-format wrapper
 ```

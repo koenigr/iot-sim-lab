@@ -25,7 +25,7 @@ Add your user to the `docker` group to run Docker without `sudo`:
 ## Structure
 
 - `sensor-node/`: simulated sensor node and data generator (noisy value, noise-free `truth`, `is_anomaly` flag, fixed seed); publishes to MQTT (v1 payload with `seq`, Last Will status). See [sensor-node.md](docs/sensor-node.md).
-- `collector/`: MQTT subscriber (`+/+/+/+/+`) with topic parser, payload validator and automatic reconnect; prints each valid reading. Storage and statistics are not connected yet. See [collector.md](docs/collector.md)
+- `collector/`: MQTT subscriber (`+/+/+/+/+`) with topic parser, payload validator and automatic reconnect; keeps source and ingest time per reading and prints a moving average and EWMA per series (`site/area/node/sensor/metric`). Storage is not connected yet. See [collector.md](docs/collector.md)
 - `stats/`: header-only streaming statistics with tests and benchmarks
 - `deploy/`: docker compose (Mosquitto broker)
 - `docs/`: documentation, glossary
@@ -105,9 +105,11 @@ Check the Last Will: kill the node with `kill -9`. The retained status topic `la
 
     make broker-up
     make sensor-node                 # terminal 1
-    make collector                   # terminal 2, prints each valid reading
+    make collector                   # terminal 2, prints each valid reading with ma and ewma
 
 The collector subscribes to `+/+/+/+/+` (data topics only). Each message is validated (topic, payload schema, value range, timestamp, `seq`). Invalid messages are logged and dropped, and a counter summary is printed every 60 s and on shutdown.
+
+Each valid reading is fed into a moving average (window 8) and an EWMA (alpha 0.2) of its series. The output shows `ts` (sensor time) and `ingest` (collector time), both Unix epoch ms.
 
 Check reconnect: with both running, `make broker-stop`, wait a few seconds, then `make broker-up`. The collector prints `connection lost`, then `connected, subscribing`, and messages resume. It also retries with backoff if the broker is down at startup.
 
