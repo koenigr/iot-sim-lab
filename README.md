@@ -141,6 +141,14 @@ The summary line of the collector shows `influx_written` and `influx_dropped`. D
 
 Open `http://localhost:3000` (user `admin`, password `GRAFANA_PASSWORD` from `deploy/.env`), dashboard `iot-sim-lab`. Details: [grafana.md](docs/grafana.md)
 
+## Show metrics
+...explanation...
+
+Open `http://localhost:9100/metrics`
+
+To test some failures:
+`mosquitto_pub -t asd/asd/asd/asd/asd -m "invalid topic"`
+
 ## Close the broker
 
     make broker-down     # stop and remove containers

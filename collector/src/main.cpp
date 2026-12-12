@@ -36,12 +36,16 @@ std::string render_metrics(const Subscriber& sub,
 	std::ostringstream out;
 	out << "# TYPE collector_messages_received_total counter\n"
 	    << "collector_messages_received_total " << received << '\n'
+	    << '\n'
 	    << "# TYPE collector_messages_invalid_total counter\n"
 	    << "collector_messages_invalid_total " << invalid << '\n'
+	    << '\n'
 	    << "# TYPE collector_influx_written_total counter\n"
 	    << "collector_influx_written_total " << writer.written() << '\n'
+	    << '\n'
 	    << "# TYPE collector_influx_write_errors_total counter\n"
 	    << "collector_influx_write_errors_total " << writer.write_errors()
+	    << '\n'
 	    << '\n'
 	    << "# TYPE collector_influx_dropped_total counter\n"
 	    << "collector_influx_dropped_total " << writer.dropped() << '\n';
