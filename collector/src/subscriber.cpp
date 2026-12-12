@@ -14,7 +14,8 @@ void log_drop(collector::Verdict v, const std::string& topic) {
 }
 } // namespace
 
-Subscriber::Subscriber(SubscriberConfig cfg, MessageHandler handler)
+Subscriber::Subscriber(SubscriberConfig cfg, MessageHandler handler,
+                       StatusHandler status_handler)
     : cfg_(std::move(cfg)), handler_(std::move(handler)),
       client_(cfg_.broker_uri, cfg_.client_id) {
 	client_.set_callback(*this);
@@ -59,8 +60,10 @@ void Subscriber::stop() {
 }
 
 void Subscriber::connected(const std::string& /*cause*/) {
-	std::cerr << "connected, subscribing to " << cfg_.filter << '\n';
+	std::cerr << "connected, subscribing to " << cfg_.filter << " and "
+	          << cfg_.status_filter << '\n';
 	client_.subscribe(cfg_.filter, cfg_.qos);
+	client_.subscribe(cfg_.status_filter, cfg_.status_qos);
 }
 
 void Subscriber::connection_lost(const std::string& cause) {
@@ -69,6 +72,10 @@ void Subscriber::connection_lost(const std::string& cause) {
 
 void Subscriber::message_arrived(mqtt::const_message_ptr msg) {
 	try {
+		if (const auto node = parse_status_topic(msg->get_topic())) {
+			handle_status(*node, msg->get_payload_str());
+			return;
+		}
 		const auto topic = parse_topic(msg->get_topic());
 		if (!topic) {
 			validator_.record(collector::Verdict::BadTopic);
@@ -88,4 +95,21 @@ void Subscriber::message_arrived(mqtt::const_message_ptr msg) {
 	} catch (...) {
 		std::cerr << "message handling failed: unknown error\n";
 	}
+}
+
+void Subscriber::handle_status(const NodeId& id, const std::string& payload) {
+	NodeState state;
+	if (payload == "online")
+		state = NodeState::Online;
+	else if (payload == "offline")
+		state = NodeState::Offline;
+	else {
+		std::cerr << "dropped (bad status payload): " << id.site << '/'
+		          << id.area << '/' << id.node << '\n';
+		return;
+	}
+	std::cerr << "node " << id.site << '/' << id.area << '/' << id.node << ' '
+	          << payload << '\n';
+	if (status_handler_)
+		status_handler_(id, state);
 }
