@@ -178,6 +178,8 @@ Open housekeeping:
 - No Dockerfile and no Compose service for the collector yet; it runs from `build/collector/collector`.
 - Dashboard JSON is only checked manually in the Grafana UI.
 - MetricsServer has no unit test; it is only covered by make smoke-influx.
+- Test with several sensor-nodes. Also with open data
+- Try alarm settings in Grafa. Eg. temperature too hot
 
 ## Definition of done (per issue)
 

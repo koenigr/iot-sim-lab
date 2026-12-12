@@ -4,6 +4,7 @@ export
 BUILD_DIR ?= build
 COMPOSE   := docker compose -f deploy/docker-compose.yml
 SUB_TOPIC ?= lab/\#
+STATUS_TOPIC ?= +/+/+/status
 TOPIC 	  ?= test/topic
 MSG       ?= hello
 BENCH_DIR := build-rel
@@ -14,7 +15,7 @@ FILES := $(shell find . -type f \( -name "*.cpp" -o -name "*.hpp" \) -not -path 
 .PHONY: help configure build sensor-node test tests format clean \
         broker-up broker-down broker-stop broker-sub broker-pub \
         bench-build bench tabs smoke tidy tidy-changed bench bench-build \
-        collector smoke-influx
+        collector smoke-influx broekr-status
 
 help:  ## Show this help
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | \
@@ -54,8 +55,11 @@ broker-down:  ## Stop and remove broker containers
 broker-stop:  ## Stop broker, keep containers
 	$(COMPOSE) stop
 
-broker-sub:  ## Subscribe to TOPIC (default: test/topic)
+broker-sub:  ## Subscribe to SUB_TOPIC (default: lab/#)
 	mosquitto_sub -h localhost -t $(SUB_TOPIC) -v
+
+broker-status: ## Watch node status (online/offline)
+	mosquitto_sub -h localhost -t '$(STATUS_TOPIC)' -v
 
 broker-pub:  ## Publish MSG to TOPIC
 	mosquitto_pub -h localhost -t $(TOPIC) -m "$(MSG)"
