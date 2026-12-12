@@ -8,6 +8,7 @@ STATUS_TOPIC ?= +/+/+/status
 TOPIC 	  ?= test/topic
 MSG       ?= hello
 BENCH_DIR := build-rel
+NODE_ARGS ?= --node node02 --area room2
 
 FILES := $(shell find . -type f \( -name "*.cpp" -o -name "*.hpp" \) -not -path "./build*/*")
 
@@ -15,7 +16,7 @@ FILES := $(shell find . -type f \( -name "*.cpp" -o -name "*.hpp" \) -not -path 
 .PHONY: help configure build sensor-node test tests format clean \
         broker-up broker-down broker-stop broker-sub broker-pub \
         bench-build bench tabs smoke tidy tidy-changed bench bench-build \
-        collector smoke-influx broekr-status
+        collector smoke-influx broker-status
 
 help:  ## Show this help
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | \
@@ -30,6 +31,10 @@ build: configure  ## Build everything
 sensor-node: configure ## Build and run the MQTT publisher
 	cmake --build $(BUILD_DIR) --target sensor-node
 	MQTT_URI=tcp://localhost:1883 ./$(BUILD_DIR)/sensor-node/sensor-node
+
+sensor-node2: configure ## Run sensor-node with alternative topic
+	cmake --build $(BUILD_DIR) --target sensor-node
+	MQTT_URI=tcp://localhost:1883 ./$(BUILD_DIR)/sensor-node/sensor-node $(NODE_ARGS)
 
 collector: configure  ## Build and run the MQTT subscriber
 	cmake --build $(BUILD_DIR) --target collector

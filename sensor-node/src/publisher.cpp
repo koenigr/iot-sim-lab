@@ -5,7 +5,8 @@
 #include <iostream>
 
 Publisher::Publisher(PublisherConfig cfg)
-    : cfg_(std::move(cfg)), client_(cfg_.broker_uri, cfg_.node) {
+    : cfg_(std::move(cfg)),
+      client_(cfg_.broker_uri, cfg_.site + '-' + cfg_.area + ' ' + cfg_.node) {
 	auto opts =
 	    mqtt::connect_options_builder()
 	        .clean_session()
