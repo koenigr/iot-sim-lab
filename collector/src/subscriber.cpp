@@ -17,6 +17,7 @@ void log_drop(collector::Verdict v, const std::string& topic) {
 Subscriber::Subscriber(SubscriberConfig cfg, MessageHandler handler,
                        StatusHandler status_handler)
     : cfg_(std::move(cfg)), handler_(std::move(handler)),
+      status_handler_(std::move(status_handler)),
       client_(cfg_.broker_uri, cfg_.client_id) {
 	client_.set_callback(*this);
 }

@@ -68,3 +68,8 @@ TEST(LineProtocol, NonFiniteFieldsAreRejected) {
 	p.ewma = -inf;
 	EXPECT_FALSE(influx::to_line(p).has_value());
 }
+
+TEST(LineProtocol, StatusOnline) {
+	EXPECT_EQ(influx::to_line({"lab", "room1", "node01", true}),
+	          "node_status,site=lab,area=room1,node=node01 online=1i");
+}

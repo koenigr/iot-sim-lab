@@ -75,7 +75,8 @@ int main() {
 	    std::make_unique<influx::HttpSender>(influx::InfluxConfig::from_env()));
 
 	Subscriber sub(
-	    cfg, [&stats, &writer](const Topic& t, const collector::Reading& r) {
+	    cfg,
+	    [&stats, &writer](const Topic& t, const collector::Reading& r) {
 		    const auto res = stats.update(t, r);
 		    std::cout << t.site << '/' << t.area << '/' << t.node << '/'
 		              << t.sensor << '/' << t.metric << " seq=" << r.seq
@@ -96,6 +97,10 @@ int main() {
 		    if (auto line = influx::to_line(p)) {
 			    writer.enqueue(std::move(*line));
 		    }
+	    },
+	    [&writer](const NodeId& id, NodeState s) {
+		    writer.enqueue(influx::to_line(influx::StatusPoint{
+		        id.site, id.area, id.node, s == NodeState::Online}));
 	    });
 
 	// Declared after sub and writer, so it is destroyed first: the render

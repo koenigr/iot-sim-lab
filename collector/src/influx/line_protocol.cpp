@@ -36,4 +36,10 @@ std::optional<std::string> to_line(const Point& p) {
 	return out.str();
 }
 
+std::string to_line(const StatusPoint& p) {
+	return "node_status,site=" + escape_tag(p.site) +
+	       ",area=" + escape_tag(p.area) + ",node=" + escape_tag(p.node) +
+	       " online=" + (p.online ? "1i" : "0i");
+}
+
 } // namespace influx
