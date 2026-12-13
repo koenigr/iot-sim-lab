@@ -1,6 +1,6 @@
 # iot-sim-lab
 
-Hardware-free C++/IoT practice project: simulated sensor nodes publish data via MQTT to a collector, which writes the results to InfluxDB.
+Hardware-free C++/IoT practice project: simulated sensor nodes publish data via MQTT to a collector, which writes the results to InfluxDB and displays them at Grafana Dashboard. It is possible to run several nodes with simulated data and/or open data.
 
 ## Requirements
 
