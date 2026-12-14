@@ -40,7 +40,9 @@ TEST(ParseTopic, RejectsInvalidCharacters) {
 TEST(ParseStatusTopic, Valid) {
 	const auto id = parse_status_topic("lab/room1/node02/status");
 	ASSERT_TRUE(id.has_value());
-	EXPECT_EQ(*id, (NodeId{"lab", "room1", "node02"}));
+	if (id) {
+		EXPECT_EQ(*id, (NodeId{"lab", "room1", "node02"}));
+	}
 }
 
 TEST(ParseStatusTopic, AllowsDashAndUnderscore) {
