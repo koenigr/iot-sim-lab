@@ -26,7 +26,7 @@ influx::Point make_point() {
 TEST(LineProtocol, GoldenLine) {
 	const auto line = influx::to_line(make_point());
 	ASSERT_TRUE(line.has_value());
-	EXPECT_EQ(line.value(),
+	EXPECT_EQ(line.value_or(""),
 	          "reading,site=lab,area=room1,node=node01,sensor=temp01 "
 	          "value=21.5,avg=21.25,ewma=21,anomaly=0i 1765411200000000000");
 }
@@ -36,7 +36,7 @@ TEST(LineProtocol, AnomalyIsOneI) {
 	p.anomaly = true;
 	const auto line = influx::to_line(p);
 	ASSERT_TRUE(line.has_value());
-	EXPECT_NE(line.value().find("anomaly=1i"), std::string::npos);
+	EXPECT_NE(line.value_or("").find("anomaly=1i"), std::string::npos);
 }
 
 TEST(LineProtocol, EscapesTagSpecialCharacters) {
@@ -49,7 +49,7 @@ TEST(LineProtocol, EscapedTagsAppearInLine) {
 	p.node = "node 01";
 	const auto line = influx::to_line(p);
 	ASSERT_TRUE(line.has_value());
-	EXPECT_NE(line.value().find("node=node\\ 01"), std::string::npos);
+	EXPECT_NE(line.value_or("").find("node=node\\ 01"), std::string::npos);
 }
 
 TEST(LineProtocol, NonFiniteFieldsAreRejected) {
