@@ -3,7 +3,7 @@
 #include <cmath>
 #include <limits>
 
-#include "line_protocol.hpp"
+#include "influx/line_protocol.hpp"
 
 namespace {
 
@@ -72,4 +72,15 @@ TEST(LineProtocol, NonFiniteFieldsAreRejected) {
 TEST(LineProtocol, StatusOnline) {
 	EXPECT_EQ(influx::to_line({"lab", "room1", "node01", true}),
 	          "node_status,site=lab,area=room1,node=node01 online=1i");
+}
+
+TEST(LineProtocol, StatusOffline) {
+	EXPECT_EQ(
+	    influx::to_line(influx::StatusPoint{"lab", "room1", "node01", false}),
+	    "node_status,site=lab,area=room1,node=node01 online=0i");
+}
+
+TEST(LineProtocol, StatusEscapesTags) {
+	EXPECT_EQ(influx::to_line(influx::StatusPoint{"a b", "c,d", "e=f", true}),
+	          "node_status,site=a\\ b,area=c\\,d,node=e\\=f online=1i");
 }

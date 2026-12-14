@@ -8,7 +8,7 @@
 #include <thread>
 #include <vector>
 
-#include "batch_writer.hpp"
+#include "influx/batch_writer.hpp"
 
 using namespace std::chrono_literals;
 
