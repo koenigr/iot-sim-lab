@@ -13,6 +13,16 @@ if(ENABLE_CLANG_TIDY)
 endif()
 
 enable_testing()
+
+find_package(OpenSSL REQUIRED)
+include(FetchContent)
+FetchContent_Declare(httplib
+	GIT_REPOSITORY 	https://github.com/yhirose/cpp-httplib.git
+	GIT_TAG			v0.18.3
+)
+FetchContent_MakeAvailable(httplib)
+
+
 add_subdirectory(sensor-node)
 add_subdirectory(collector)
 add_subdirectory(stats)
