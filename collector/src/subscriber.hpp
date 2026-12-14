@@ -1,13 +1,14 @@
 #pragma once
 #include <mqtt/async_client.h>
 
+#include "cstdint"
 #include <functional>
 #include <string>
 
 #include "topic.hpp"
 #include "validator.hpp"
 
-enum class NodeState { Online, Offline };
+enum class NodeState : std::uint8_t { Online, Offline };
 using StatusHandler = std::function<void(const NodeId&, NodeState)>;
 
 struct SubscriberConfig {
