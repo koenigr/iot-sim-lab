@@ -55,15 +55,15 @@ flowchart LR
 <table>
   <tr>
     <td width="33%" valign="top">
-      <strong>🎛️ Zero-Hardware Simulation</strong><br/><br/>
+      <strong>Zero-Hardware Simulation</strong><br/><br/>
       Simulates multi-node sensor fleets with noisy readings, ground-truth signals, anomaly flags, fixed seeds, and MQTT Last Will status.
     </td>
     <td width="33%" valign="top">
-      <strong>📐 Heap-Free Streaming Stats</strong><br/><br/>
+      <strong>Heap-Free Streaming Stats</strong><br/><br/>
       Header-only C++20 filters and detectors (<code>RingBuffer</code>, <code>MovingAverage</code>, <code>Ewma</code>, <code>EwmaFixed</code>, <code>MedianFilter</code>, <code>Welford</code>, <code>ZScoreDetector</code>) with ground-truth tests and benchmarks.
     </td>
     <td width="33%" valign="top">
-      <strong>🛡️ Resilient Pipeline</strong><br/><br/>
+      <strong>Resilient Pipeline</strong><br/><br/>
       Validates topics and payloads, computes per-series metrics, writes batches with retry to InfluxDB, and exposes <code>/metrics</code>.
     </td>
   </tr>
