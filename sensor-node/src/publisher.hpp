@@ -1,21 +1,11 @@
 #pragma once
-#include <mqtt/client.h>
-
-#include <cstdint>
-#include <string>
 
 #include "generator.hpp"
+#include "publisher-config.hpp"
 
-struct PublisherConfig {
-	std::string broker_uri = "tcp://localhost:1883";
-	std::string site = "lab";
-	std::string area = "room1";
-	std::string node = "node01";
-	std::string sensor = "temp01";
-	std::string metric = "temperature";
-	std::string unit = "C";
-	int qos = 1;
-};
+#include <cstdint>
+#include <mqtt/client.h>
+#include <string>
 
 class Publisher {
 public:

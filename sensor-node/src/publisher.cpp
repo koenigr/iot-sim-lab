@@ -1,5 +1,6 @@
 #include "publisher.hpp"
 #include "payload.hpp"
+#include "publisher-config.hpp"
 
 #include <chrono>
 #include <iostream>
