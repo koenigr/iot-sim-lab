@@ -36,3 +36,40 @@ TEST(ParseTopic, RejectsInvalidCharacters) {
 	EXPECT_FALSE(parse_topic("a/b/c/d/#").has_value());
 	EXPECT_FALSE(parse_topic("$SYS/b/c/d/e").has_value());
 }
+
+TEST(ParseStatusTopic, Valid) {
+	const auto id = parse_status_topic("lab/room1/node02/status");
+	ASSERT_TRUE(id.has_value());
+	EXPECT_EQ(*id, (NodeId{"lab", "room1", "node01"}));
+}
+
+TEST(ParseStatusTopic, AllowsDashAndUnderscore) {
+	EXPECT_TRUE(parse_status_topic("lab/room-1/node_01/status"));
+}
+
+TEST(ParseStatusTopic, RejectsWrongDepth) {
+	EXPECT_FALSE(parse_status_topic("lab/node01/status"));
+	EXPECT_FALSE(parse_status_topic("lab/room1/node01/temp01/status"));
+	EXPECT_FALSE(parse_status_topic("status"));
+	EXPECT_FALSE(parse_status_topic(""));
+}
+
+TEST(ParseStatusTopic, RejectsDataTopic) {
+	EXPECT_FALSE(parse_status_topic("lab/room1/node01/temp01/temperature"));
+}
+
+TEST(ParseStatusTopic, RejectsLastLevelNotStatus) {
+	EXPECT_FALSE(parse_status_topic("lab/room1/node01/state"));
+}
+
+TEST(ParseStatusTopic, RejectsEmptyLevel) {
+	EXPECT_FALSE(parse_status_topic("lab//node01/status"));
+	EXPECT_FALSE(parse_status_topic("/room1/node01/status"));
+	EXPECT_FALSE(parse_status_topic("lab/room1/node01/status/"));
+}
+
+TEST(ParseStatusTopic, RejectsInvalidCharacters) {
+	EXPECT_FALSE(parse_status_topic("Lab/room1/node01/status"));
+	EXPECT_FALSE(parse_status_topic("lab/room 1/node01/status"));
+	EXPECT_FALSE(parse_status_topic("lab/+/node01/status"));
+}
