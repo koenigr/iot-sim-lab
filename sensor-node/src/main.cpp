@@ -9,19 +9,21 @@
 int main(int argc, char* argv[]) {
 	PublisherConfig cfg;
 	for (int i = 1; i + 1 < argc; i += 2) {
-		std::string k = argv[i], v = argv[i + 1];
-		if (k == "--site")
+		std::string k = argv[i];
+		std::string v = argv[i + 1];
+		if (k == "--site") {
 			cfg.site = v;
-		else if (k == "--area")
+		} else if (k == "--area") {
 			cfg.area = v;
-		else if (k == "--node")
+		} else if (k == "--node") {
 			cfg.node = v;
-		else if (k == "--sensor")
+		} else if (k == "--sensor") {
 			cfg.sensor = v;
-		else if (k == "--metric")
+		} else if (k == "--metric") {
 			cfg.metric = v;
-		else if (k == "--unit")
+		} else if (k == "--unit") {
 			cfg.unit = v;
+		}
 	}
 
 	if (const char* uri = std::getenv("MQTT_URI")) {

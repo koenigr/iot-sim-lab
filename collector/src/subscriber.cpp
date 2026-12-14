@@ -99,18 +99,19 @@ void Subscriber::message_arrived(mqtt::const_message_ptr msg) {
 }
 
 void Subscriber::handle_status(const NodeId& id, const std::string& payload) {
-	NodeState state;
-	if (payload == "online")
+	NodeState state = NodeState::Offline;
+	if (payload == "online") {
 		state = NodeState::Online;
-	else if (payload == "offline")
+	} else if (payload == "offline") {
 		state = NodeState::Offline;
-	else {
+	} else {
 		std::cerr << "dropped (bad status payload): " << id.site << '/'
 		          << id.area << '/' << id.node << '\n';
 		return;
 	}
 	std::cerr << "node " << id.site << '/' << id.area << '/' << id.node << ' '
 	          << payload << '\n';
-	if (status_handler_)
+	if (status_handler_) {
 		status_handler_(id, state);
+	}
 }

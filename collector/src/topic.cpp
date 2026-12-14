@@ -58,17 +58,21 @@ std::optional<NodeId> parse_status_topic(std::string_view topic) {
 	std::array<std::string_view, 4> lv{};
 	std::size_t n = 0;
 	for (;;) {
-		if (n == lv.size())
+		if (n == lv.size()) {
 			return std::nullopt; // more than 4 levels
+		}
 		const auto pos = topic.find('/');
 		lv[n++] = topic.substr(0, pos);
-		if (pos == std::string_view::npos)
+		if (pos == std::string_view::npos) {
 			break;
+		}
 		topic.remove_prefix(pos + 1);
 	}
-	if (n != 4 || lv[3] != "status")
+	if (n != 4 || lv[3] != "status") {
 		return std::nullopt;
-	if (!valid_level(lv[0]) || !valid_level(lv[1]) || !valid_level(lv[2]))
+	}
+	if (!valid_level(lv[0]) || !valid_level(lv[1]) || !valid_level(lv[2])) {
 		return std::nullopt;
+	}
 	return NodeId{std::string(lv[0]), std::string(lv[1]), std::string(lv[2])};
 }
