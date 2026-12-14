@@ -31,13 +31,13 @@ flowchart LR
     Collector["collector (C++20)<br/>validate · stats · batch"]
     Influx[("InfluxDB<br/>Time Series")]
     Grafana["Grafana<br/>Dashboard"]
-    Metrics["/metrics<br/>Counters"]
+    Metrics["/metrics & /status<br/>HTTP Endpoints"]
 
     N1 -- "data & status" --> Broker
     N2 -- "data & status" --> Broker
     Broker -- "subscribe" --> Collector
     Collector -- "batched writes" --> Influx
-    Collector -. "Prometheus format" .-> Metrics
+    Collector -. "Prometheus & HTML" .-> Metrics
     Influx --> Grafana
 
     style Sim fill:#1e293b,stroke:#475569,color:#f8fafc
@@ -56,7 +56,7 @@ flowchart LR
   <tr>
     <td width="33%" valign="top">
       <strong>Zero-Hardware Simulation</strong><br/><br/>
-      Simulates multi-node sensor fleets with noisy readings, ground-truth signals, anomaly flags, fixed seeds, and MQTT Last Will status.
+      Simulates sensor nodes with noisy readings, ground-truth signals, anomaly flags, fixed seeds, and MQTT Last Will status.
     </td>
     <td width="33%" valign="top">
       <strong>Heap-Free Streaming Stats</strong><br/><br/>
@@ -64,7 +64,7 @@ flowchart LR
     </td>
     <td width="33%" valign="top">
       <strong>Resilient Pipeline</strong><br/><br/>
-      Validates topics and payloads, computes per-series metrics, writes batches with retry to InfluxDB, and exposes <code>/metrics</code>.
+      Validates topics and payloads, computes per-series metrics, writes batches with retry to InfluxDB, and exposes <code>/metrics</code> and <code>/status</code>.
     </td>
   </tr>
 </table>
@@ -73,9 +73,9 @@ flowchart LR
 
 ## Quickstart
 
-> **Prerequisites:** C++20 compiler, CMake, Docker (Compose v2), Paho MQTT C++, `nlohmann-json`, and `mosquitto-clients`. Full setup & non-`make` commands: [docs/setup.md](docs/setup.md).
+> **Prerequisites:** C++20 compiler, CMake, Docker (Compose v2), Eclipse Paho MQTT C++, `nlohmann-json`, and `mosquitto-clients`.
 
-1. **Create `.env` once** (edit credentials as needed; InfluxDB reads initial values on first start with an empty volume):
+1. **Create `.env` once** (set `INFLUX_PASSWORD`, `INFLUX_TOKEN`, and `GRAFANA_PASSWORD`; InfluxDB reads initial values on first start with an empty volume):
    ```bash
    cp deploy/.env.example deploy/.env
    ```
@@ -83,6 +83,7 @@ flowchart LR
 2. **Start Mosquitto & InfluxDB:**
    ```bash
    make broker-up
+   docker compose -f deploy/docker-compose.yml up -d influxdb
    ```
 
 3. **Run sensor node & collector** (in separate terminals):
@@ -93,7 +94,7 @@ flowchart LR
 
 4. **Start Grafana:**
    ```bash
-   cd deploy && docker compose up -d grafana
+   docker compose -f deploy/docker-compose.yml up -d grafana
    ```
    Open `http://localhost:3000` using credentials from `deploy/.env` and open the `iot-sim-lab` dashboard.
 
@@ -104,22 +105,21 @@ flowchart LR
 | Area | Role | Detailed Docs |
 |------|------|---------------|
 | `sensor-node/` | Data generator, CLI options, MQTT publish & Last Will status | [docs/sensor-node.md](docs/sensor-node.md) |
-| `collector/` | MQTT subscription, validation, streaming stats, InfluxDB batching & `/metrics` | [docs/collector.md](docs/collector.md) |
+| `collector/` | MQTT subscription, validation, streaming stats, InfluxDB batching & HTTP endpoints | [docs/collector.md](docs/collector.md), [docs/metrics-server.md](docs/metrics-server.md) |
 | `stats/` | Header-only streaming filters, z-score anomaly detector, ground-truth tests & benchmarks | [docs/streaming-stats.md](docs/streaming-stats.md) |
 | `deploy/` | Docker Compose stack (Mosquitto, InfluxDB, Grafana) & `.env.example` | [docs/grafana.md](docs/grafana.md) |
-| `docs/` | Topics, payloads, setup, and project docs | [docs/topics.md](docs/topics.md) |
+| `docs/` | Topics, payloads, glossary, and component docs | [docs/topics.md](docs/topics.md) |
 
 ---
 
 ## Development
 
 ```bash
-make build     # configure and build
-make test      # build and run tests
-make format    # run clang-format
-make tidy      # run clang-tidy
-make bench     # build (Release) and run micro-benchmarks
-make smoke     # build, test, tidy, format, bench & broker round-trip
+make build        # configure and build (build/)
+make test         # build and run ctest
+make format       # run clang-format via scripts/format.sh
+make bench        # Release build in build-rel/ and run stats_bench
+make smoke-influx # end-to-end smoke test against Mosquitto & InfluxDB
 ```
 
-Run `make` to list all targets, or see [docs/setup.md](docs/setup.md) for `cmake` / `docker compose` commands without `make`.
+Run `make` to list all targets.

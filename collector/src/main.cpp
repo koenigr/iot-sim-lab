@@ -1,3 +1,4 @@
+// collector/src/main.cpp
 #include <atomic>
 #include <chrono>
 #include <csignal>
@@ -10,6 +11,7 @@
 
 #include "influx/http_sender.hpp"
 #include "line_protocol.hpp"
+#include "metrics_output.hpp"
 #include "metrics_server.hpp"
 #include "series_stats.hpp"
 #include "subscriber.hpp"
@@ -21,35 +23,6 @@ namespace {
 volatile std::sig_atomic_t g_stop = 0;
 void on_signal(int /*sig*/) {
 	g_stop = 1;
-}
-
-std::string render_metrics(const Subscriber& sub,
-                           const influx::BatchWriter& writer) {
-	const auto& val = sub.validator();
-	std::uint64_t received = 0;
-	for (std::size_t i = 0;
-	     i < static_cast<std::size_t>(collector::Verdict::Count_); ++i) {
-		received += val.count(static_cast<collector::Verdict>(i));
-	}
-	const std::uint64_t invalid = received - val.count(collector::Verdict::Ok);
-
-	std::ostringstream out;
-	out << "# TYPE collector_messages_received_total counter\n"
-	    << "collector_messages_received_total " << received << '\n'
-	    << '\n'
-	    << "# TYPE collector_messages_invalid_total counter\n"
-	    << "collector_messages_invalid_total " << invalid << '\n'
-	    << '\n'
-	    << "# TYPE collector_influx_written_total counter\n"
-	    << "collector_influx_written_total " << writer.written() << '\n'
-	    << '\n'
-	    << "# TYPE collector_influx_write_errors_total counter\n"
-	    << "collector_influx_write_errors_total " << writer.write_errors()
-	    << '\n'
-	    << '\n'
-	    << "# TYPE collector_influx_dropped_total counter\n"
-	    << "collector_influx_dropped_total " << writer.dropped() << '\n';
-	return out.str();
 }
 
 } // namespace
@@ -113,7 +86,14 @@ int main() {
 	if (metrics_port > 0) {
 		metrics = std::make_unique<collector::MetricsServer>(
 		    metrics_port,
-		    [&sub, &writer] { return render_metrics(sub, writer); });
+		    [&sub, &writer] {
+			    return collector::render_prometheus(
+			        collector::collect_metrics(sub, writer));
+		    },
+		    [&sub, &writer] {
+			    return collector::render_status_html(
+			        collector::collect_metrics(sub, writer));
+		    });
 	}
 
 	std::atomic<bool> running{true};

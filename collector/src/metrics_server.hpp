@@ -1,3 +1,4 @@
+// collector/src/metrics_server.hpp
 #pragma once
 
 #include <functional>
@@ -11,8 +12,7 @@ class MetricsServer {
 public:
 	using Render = std::function<std::string()>;
 
-	MetricsServer(int port,
-	              Render render); // throws if the port cannot be bound
+	MetricsServer(int port, Render render_metrics, Render render_status);
 	~MetricsServer();
 	MetricsServer(const MetricsServer&) = delete;
 	MetricsServer& operator=(const MetricsServer&) = delete;

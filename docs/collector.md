@@ -1,6 +1,6 @@
 # Collector
 
-Subscribes to data and status topics in `Subscriber::message_arrived`, validates payloads, computes per-series streaming statistics, writes batches to InfluxDB, and exposes Prometheus counters. Nothing in the message handling path throws.
+Subscribes to data and status topics in `Subscriber::message_arrived`, validates payloads, computes per-series streaming statistics, writes batches to InfluxDB, and serves HTTP endpoints (`/metrics` and `/status`). Nothing in the message handling path throws.
 
 ## Topics and dispatch
 
@@ -58,7 +58,7 @@ Accepted readings and valid status changes (`online` or `offline`; anything else
 | `INFLUX_BUCKET` | target bucket |
 | `INFLUX_TOKEN` | API token (never logged) |
 | `ZSCORE_THRESHOLD` | optional anomaly threshold (default `3.0`, must be finite and `> 0`) |
-| `METRICS_PORT` | optional Prometheus HTTP port (default `9100`, `0` = off) |
+| `METRICS_PORT` | optional HTTP port for `/metrics` and `/status` (default `9100`, `0` = off) |
 
 The collector exits at start if any required `INFLUX_*` variable is missing.
 
@@ -91,9 +91,12 @@ Local setup:
 
 Data is visible at `http://localhost:8086` (Data Explorer, bucket `sensors`, measurements `reading` and `node_status`) and in the Grafana dashboard ([grafana.md](grafana.md)).
 
-## Metrics
+## Metrics and status endpoints
 
-The collector serves counters in Prometheus text format on `http://localhost:9100/metrics` (`METRICS_PORT`, default 9100, `0` = off).
+`MetricsServer` listens on `0.0.0.0:${METRICS_PORT}` (default `9100`, `0` = off) and separates metric snapshot collection from rendering ([metrics-server.md](metrics-server.md)):
+
+- `GET /metrics` (`text/plain; version=0.0.4`): counters in Prometheus text format.
+- `GET /status` (`text/html; charset=utf-8`): human-readable HTML status view (no JavaScript/auto-refresh; not yet covered by automated tests).
 
 | Counter | Meaning |
 |---------|---------|
