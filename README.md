@@ -91,9 +91,11 @@ flowchart LR
    make collector
    ```
 4. **Run one or more sensor nodes** (in separate terminals):
-```bash
-   make sensor-node
-``
+    ```bash
+    make sensor-node
+    make sensor-node2
+    make sensor-node-opendata
+    ```
 ---
 
 ## Modules & Documentation
