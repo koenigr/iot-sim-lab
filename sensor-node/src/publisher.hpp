@@ -1,7 +1,7 @@
 #pragma once
 
-#include "generator.hpp"
 #include "publisher-config.hpp"
+#include "sample.hpp"
 
 #include <cstdint>
 #include <mqtt/client.h>

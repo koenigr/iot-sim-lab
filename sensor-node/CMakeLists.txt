@@ -14,7 +14,7 @@ target_link_libraries(payload PUBLIC generator)
 add_library(publisher src/publisher.cpp)
 target_link_libraries(publisher PUBLIC sensor_core PahoMqttCpp::paho-mqttpp3 PRIVATE payload)
 
-add_library(opendata_core sr/open_meteo.cpp)
+add_library(opendata_core src/open_meteo.cpp)
 target_link_libraries(opendata_core PUBLIC sensor_core nlohmann_json::nlohmann_json)
 
 add_library(opendata_http src/open_meteo_http.cpp)
@@ -26,7 +26,7 @@ add_executable(sensor-node
 target_link_libraries(sensor-node PRIVATE publisher generator)
 
 add_executable(sensor-node-opendata
-	std/main_opendata.cpp
+	src/main_opendata.cpp
 )
 target_link_libraries(sensor-node-opendata PRIVATE publisher opendata_http)
 
