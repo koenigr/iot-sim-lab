@@ -80,24 +80,20 @@ flowchart LR
    cp deploy/.env.example deploy/.env
    ```
 
-2. **Start Mosquitto & InfluxDB:**
+2. **Start Mosquitto & InfluxDB & Grafana** :
    ```bash
    make broker-up
-   docker compose -f deploy/docker-compose.yml up -d influxdb
    ```
+   Grafana: Open `http://localhost:3000` using credentials from `deploy/.env` and open the `iot-sim-lab` dashboard.
 
-3. **Run sensor node & collector** (in separate terminals):
+3. **Run collector** :
    ```bash
-   make sensor-node
    make collector
    ```
-
-4. **Start Grafana:**
-   ```bash
-   docker compose -f deploy/docker-compose.yml up -d grafana
-   ```
-   Open `http://localhost:3000` using credentials from `deploy/.env` and open the `iot-sim-lab` dashboard.
-
+4. **Run one or more sensor nodes** (in separate terminals):
+```bash
+   make sensor-node
+``
 ---
 
 ## Modules & Documentation
