@@ -17,17 +17,23 @@ std::string response(const std::string& temp,
 TEST(OpenMeteoParse, ValidResponse) {
 	const auto o = open_meteo::parse(response("3.4"));
 	ASSERT_TRUE(o.has_value());
-	EXPECT_DOUBLE_EQ(o.value().value, 3.4);
-	EXPECT_EQ(o.value().unit, "C");
+	if (o) {
+		EXPECT_DOUBLE_EQ(o->value, 3.4);
+		EXPECT_EQ(o->unit, "C");
+	}
 }
 
 TEST(OpenMeteoParse, NegativeAndIntegerValues) {
 	const auto neg = open_meteo::parse(response("-2.5"));
 	ASSERT_TRUE(neg.has_value());
-	EXPECT_DOUBLE_EQ(neg.value().value, -2.5);
+	if (neg) {
+		EXPECT_DOUBLE_EQ(neg->value, -2.5);
+	}
 	const auto integer = open_meteo::parse(response("3"));
 	ASSERT_TRUE(integer.has_value());
-	EXPECT_DOUBLE_EQ(integer.value().value, 3.0);
+	if (integer) {
+		EXPECT_DOUBLE_EQ(integer->value, 3.0);
+	}
 }
 
 TEST(OpenMeteoParse, RealisticResponseWithExtraFields) {
@@ -39,7 +45,9 @@ TEST(OpenMeteoParse, RealisticResponseWithExtraFields) {
 	    R"("temperature_2m":3.4}})";
 	const auto o = open_meteo::parse(body);
 	ASSERT_TRUE(o.has_value());
-	EXPECT_DOUBLE_EQ(o.value().value, 3.4);
+	if (o) {
+		EXPECT_DOUBLE_EQ(o->value, 3.4);
+	}
 }
 
 TEST(OpenMeteoParse, InvalidJson) {
