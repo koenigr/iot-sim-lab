@@ -9,6 +9,7 @@ TOPIC 	  ?= test/topic
 MSG       ?= hello
 BENCH_DIR := build-rel
 NODE_ARGS ?= --node node02 --area room2
+OPENDATA_ARGS ?=
 
 FILES := $(shell find . -type f \( -name "*.cpp" -o -name "*.hpp" \) -not -path "./build*/*")
 
@@ -35,6 +36,10 @@ sensor-node: configure ## Build and run the MQTT publisher
 sensor-node2: configure ## Run sensor-node with alternative topic
 	cmake --build $(BUILD_DIR) --target sensor-node
 	MQTT_URI=tcp://localhost:1883 ./$(BUILD_DIR)/sensor-node/sensor-node $(NODE_ARGS)
+
+sensor-node-opendata: configure ## Run the open data node (Open-Meteo, Freiburg)
+	cmake --build $(BUILD_DIR) --target sensor-node-opendata
+	MQTT_URI=tcp://localhost:1883 ./$(BUILD_DIR)/sensor-node/sensor-node-opendata $(OPENDATA_ARGS)
 
 collector: configure  ## Build and run the MQTT subscriber
 	cmake --build $(BUILD_DIR) --target collector

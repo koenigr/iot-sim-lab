@@ -20,6 +20,7 @@ FetchContent_Declare(httplib
 	GIT_REPOSITORY 	https://github.com/yhirose/cpp-httplib.git
 	GIT_TAG			v0.18.3
 )
+set(HTTPLIB_REQUIRE_OPENSSL ON)
 FetchContent_MakeAvailable(httplib)
 
 
