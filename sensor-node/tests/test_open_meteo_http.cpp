@@ -61,8 +61,10 @@ TEST(HttpOpenMeteoSource, ReturnsObservation) {
 	HttpOpenMeteoSource src(config_for(srv.url()));
 	const auto o = src.fetch();
 	ASSERT_TRUE(o.has_value());
-	EXPECT_DOUBLE_EQ(o->value, 3.4);
-	EXPECT_EQ(o->unit, "C");
+	if (o) {
+		EXPECT_DOUBLE_EQ(o->value, 3.4);
+		EXPECT_EQ(o->unit, "C");
+	}
 }
 
 TEST(HttpOpenMeteoSource, Http500GivesNullopt) {
