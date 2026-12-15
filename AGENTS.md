@@ -13,12 +13,14 @@ Rule for all docs, README and commit messages: **only claim what is provable in 
 ## Layout
 
 ```
-sensor-node/src/generator.{hpp,cpp}   synthetic sensor data with ground truth (CMake target: generator)
-sensor-node/src/publisher.{hpp,cpp}   MQTT publisher (paho-mqtt-cpp): topic scheme, v1 payload, seq, Last Will (CMake target: sensor-node)
-
-sensor-node/src/main.cpp              wires Generator -> Publisher, identity via CLI args (--site --area --node --sensor --metric --unit), broker URI via MQTT_URI
-
-sensor-node/tests/                    generator tests
+sensor-node/src/sample.hpp, source.hpp     Sample; Observation + ObservationSource interface (CMake target: sensor_core, interface)
+sensor-node/src/generator.{hpp,cpp}        synthetic sensor data with ground truth (CMake target: generator)
+sensor-node/src/publisher.{hpp,cpp}        MQTT publisher (paho-mqtt-cpp): topic scheme, v1 payload, seq, Last Will (CMake target: publisher)
+sensor-node/src/main.cpp                   wires Generator -> Publisher, identity via CLI args (--site --area --node --sensor --metric --unit), broker URI via MQTT_URI (CMake target: sensor-node)
+sensor-node/src/open_meteo.{hpp,cpp}       parse(Open-Meteo JSON) -> Observation, to_sample; no network (CMake target: opendata_core)
+sensor-node/src/open_meteo_http.{hpp,cpp}  HttpOpenMeteoSource: cpp-httplib + OpenSSL, timeouts (CMake target: opendata_http)
+sensor-node/src/main_opendata.cpp          wires HttpOpenMeteoSource -> Publisher (CMake target: sensor-node-opendata), CLI --site --area --node --sensor --interval
+sensor-node/tests/                         generator, payload, open_meteo and open_meteo_http tests
 
 stats/include/stats/                  header-only library (ring_buffer, moving_average, ewma,
                                       ewma_fixed, median_filter, welford, zscore_detector)
@@ -57,10 +59,10 @@ scripts/smoke_influx.sh               end-to-end smoke test (compose up, publish
 
 ### Dependencies:
 `stats_tests` links `stats` (INTERFACE) + `generator` + `gtest_main`.
-GoogleTest, Google Benchmark and cpp-httplib (v0.18.3) come via FetchContent.
+GoogleTest, Google Benchmark and cpp-httplib (v0.18.3) come via FetchContent. `httplib` is fetched in the root `CMakeLists.txt` with `HTTPLIB_REQUIRE_OPENSSL` (`libssl-dev`; also installed in CI).
 
-`sensor-node` links `generator` + Eclipse Paho MQTT C++
-(`libpaho-mqttpp-dev libpaho-mqtt-dev`; also installed in CI).
+`sensor-node` links `generator` + `publisher` (Eclipse Paho MQTT C++, `libpaho-mqttpp-dev libpaho-mqtt-dev`; also installed in CI).
+`sensor-node-opendata` links `publisher` + `opendata_http`. `opendata_core` links `sensor_core` + `nlohmann_json`. `opendata_http` links `opendata_core` and, privately, `httplib::httplib`.
 
 `collector` links `topic` + `influx_core` + `influx_http` + Eclipse Paho MQTT C++. `topic` (parser + validator + series stats) links `nlohmann_json` (`nlohmann-json3-dev`; also installed in CI) and `stats`. `influx_core` links `Threads::Threads` only. `influx_http` links `influx_core` and, privately, `httplib::httplib`, so httplib stays out of every other target.
 
@@ -71,23 +73,24 @@ GoogleTest, Google Benchmark and cpp-httplib (v0.18.3) come via FetchContent.
 ## Commands
 
 ```
-make                # list targets (make help)
-make build          # configure + build (build/)
-make test           # build + ctest --output-on-failure (alias: make tests)
-make format         # clang-format via scripts/format.sh
-make tidy           # run clang-tidy
-make clean          # rm -rf build/
-make bench          # Release build in build-rel/, runs stats_bench
-make smoke          # build, test, tidy, format, bench & broker round-trip
-make broker-up      # start Mosquitto (docker compose, deploy/)
-make broker-down    # stop and remove broker containers
-make broker-sub     # mosquitto_sub, SUB_TOPIC=lab/# (-v)
-make broker-status  # mosquitto_sub on STATUS_TOPIC=+/+/+/status
-make broker-pub     # mosquitto_pub, TOPIC=test/topic MSG=...
-make sensor-node    # run the publisher with default identity (lab/room1/node01)
-make sensor-node2   # second node, NODE_ARGS="--node node02 --area room2"
-make collector      # build and run the subscriber against localhost:1883
-make smoke-influx   # compose up, publish a test message, read it back from InfluxDB, check /metrics counters
+make                       # list targets (make help)
+make build                 # configure + build (build/)
+make test                  # build + ctest --output-on-failure (alias: make tests)
+make format                # clang-format via scripts/format.sh
+make tidy                  # run clang-tidy
+make clean                 # rm -rf build/
+make bench                 # Release build in build-rel/, runs stats_bench
+make smoke                 # build, test, tidy, format, bench & broker round-trip
+make broker-up             # start Mosquitto (docker compose, deploy/)
+make broker-down           # stop and remove broker containers
+make broker-sub            # mosquitto_sub, SUB_TOPIC=lab/# (-v)
+make broker-status         # mosquitto_sub on STATUS_TOPIC=+/+/+/status
+make broker-pub            # mosquitto_pub, TOPIC=test/topic MSG=...
+make sensor-node           # run the publisher with default identity (lab/room1/node01)
+make sensor-node2          # second node, NODE_ARGS="--node node02 --area room2"
+make sensor-node-opendata  # Open-Meteo node (lab/freiburg/opendata01), OPENDATA_ARGS="--interval 60"
+make collector             # build and run the subscriber against localhost:1883
+make smoke-influx          # compose up, publish a test message, read it back from InfluxDB, check /metrics counters
 pre-commit run --all-files
 ```
 
@@ -131,6 +134,7 @@ Benchmarks only count in Release (`-DCMAKE_BUILD_TYPE=Release`, dir `build-rel/`
 - **Topics:** data `site/area/node/sensor/metric`, status `site/area/node/status` (retained). Details in `docs/topics.md`.
 - **Payload v1:** `{"v":1,"ts":..,"value":..,"unit":"..","seq":..}`. `seq` starts at 0 per process run and increments per published sample; the collector can detect gaps.
 - **Last Will:** `offline` (retained, QoS 1) on the status topic; `online` is published after connect; the destructor publishes `offline` explicitly, because the LWT only fires on unclean disconnects.
+- **Open data node:** source Open-Meteo `current=temperature_2m`, Freiburg. `parse` maps `°C` to `C` and rejects other units. External samples have `truth = value`, `is_anomaly = false`. `Publisher` keeps overwriting the timestamp with now, because `current.interval` is 900 s and the validator tolerance is 5 min. Failures are logged and skip the cycle; the node stays `online`. Default interval 600 s, minimum 60 s. Source and mapping are testable without network (`ObservationSource` interface, `opendata_core` vs `opendata_http`).
 - **Collector topics:**
   - Data: subscribes to `+/+/+/+/+`, QoS 0 (as in `docs/topics.md`).
   - Status: subscribes to `+/+/+/status`, QoS 1. Retained messages arrive right after every (re)connect.
@@ -159,6 +163,7 @@ Benchmarks only count in Release (`-DCMAKE_BUILD_TYPE=Release`, dir `build-rel/`
   - Metrics: precision = TP / (TP + FP), recall = TP / (TP + FN). Pinned result for seed 42: TP=21, FP=0, FN=0.
 - `std::normal_distribution` is not bit-exact across standard libraries, so pinned counts may differ on other toolchains; if CI differs from local, loosen to bounds instead of exact counts.
 - `test_batch_writer.cpp` uses a scripted `FakeSender` and short intervals (ms); wait with a polling helper and timeout, never a fixed sleep.
+- `test_open_meteo.cpp` uses fixed JSON strings. `test_open_meteo_http.cpp` starts a local httplib server on a random port; no internet in tests.
 - `scripts/smoke_influx.sh` uses throwaway credentials, publishes with rising `seq` until the point appears (QoS 0 loses messages sent before the subscription), polls the counters instead of reading them once, and tears everything down with `down -v` on exit.
 
 ## Phase 2 status (done, reference)
@@ -200,7 +205,7 @@ Benchmarks only count in Release (`-DCMAKE_BUILD_TYPE=Release`, dir `build-rel/`
 - Dashboard JSON is only checked manually in the Grafana UI.
 - `MetricsServer` has no unit test; it is only covered by `make smoke-influx`.
 - `/status` HTML endpoint has no automated test yet; check manually in browser or via `curl` alongside `make smoke-influx`.
-- Several nodes work manually (`make sensor-node2`). Open-data node is still open.
+- Several nodes work manually (`make sensor-node2`, `make sensor-node-opendata`). The live Open-Meteo fetch and the `main_opendata.cpp` loop have no automated test; `make smoke` does not cover the open data node.
 - Try alarm settings in Grafana (e.g. temperature too hot).
 - Status handling in `Subscriber` (`handle_status`) has no automated test, and `make smoke-influx` has no status step.
 - Prometheus is not set up. `/metrics` is only checked by `make smoke-influx`.

@@ -28,6 +28,11 @@ flowchart LR
         N2["sensor-node #N<br/>(fleet & LWT status)"]
     end
 
+    API(["Open-Meteo API<br/>(open data, HTTPS)"])
+    N3["sensor-node-opendata<br/>(Freiburg temperature)"]
+    API -- "poll every 10 min" --> N3
+    N3 -- "data & status" --> Broker
+
     Broker[("Mosquitto<br/>MQTT Broker")]
     Collector["collector (C++20)<br/>validate · stats · batch"]
     Influx[("InfluxDB<br/>Time Series")]
@@ -93,9 +98,9 @@ flowchart LR
    ```
 4. **Run one or more sensor nodes** (in separate terminals):
     ```bash
-    make sensor-node
-    make sensor-node2
-    make sensor-node-opendata
+    make sensor-node            # simulated node, lab/room1/node01
+    make sensor-node2           # second simulated node, lab/room2/node02
+    make sensor-node-opendata   # Open-Meteo temperature, lab/freiburg/opendata01 (needs internet)
     ```
 ---
 
@@ -103,7 +108,7 @@ flowchart LR
 
 | Area | Role | Detailed Docs |
 |------|------|---------------|
-| `sensor-node/` | Data generator, CLI options, MQTT publish & Last Will status | [docs/sensor-node.md](docs/sensor-node.md) |
+| `sensor-node/` | Data generator, CLI options, MQTT publish & Last Will status. Simulated data generator and open data source (Open-Meteo), CLI-options, MQTT publish & Last Will status | [docs/sensor-node.md](docs/sensor-node.md) |
 | `collector/` | MQTT subscription, validation, streaming stats, InfluxDB batching & HTTP endpoints | [docs/collector.md](docs/collector.md), [docs/metrics-server.md](docs/metrics-server.md) |
 | `stats/` | Header-only streaming filters, z-score anomaly detector, ground-truth tests & benchmarks | [docs/streaming-stats.md](docs/streaming-stats.md) |
 | `deploy/` | Docker Compose stack (Mosquitto, InfluxDB, Grafana) & `.env.example` | [docs/grafana.md](docs/grafana.md) |
