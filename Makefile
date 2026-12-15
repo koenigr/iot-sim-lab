@@ -16,7 +16,7 @@ FILES := $(shell find . -type f \( -name "*.cpp" -o -name "*.hpp" \) -not -path 
 .PHONY: help configure build sensor-node test tests format clean \
         broker-up broker-down broker-stop broker-sub broker-pub \
         bench-build bench tabs smoke tidy tidy-changed bench bench-build \
-        collector smoke-influx broker-status sensor-node2
+        collector smoke-influx broker-status sensor-node2 sensor-node-opendata
 
 help:  ## Show this help
 	@grep -E '^[a-zA-Z0-9_-]+:.*?## ' $(MAKEFILE_LIST) | \

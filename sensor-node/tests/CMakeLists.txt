@@ -2,6 +2,7 @@ include(FetchContent)
 FetchContent_Declare(googletest
 	URL https://github.com/google/googletest/archive/refs/tags/v1.15.2.tar.gz)
 FetchContent_MakeAvailable(googletest)
+include(GoogleTest)
 
 add_executable(smoke
 	test_smoke.cpp
@@ -9,5 +10,8 @@ add_executable(smoke
 	test_payload.cpp
 )
 target_link_libraries(smoke PRIVATE generator payload GTest::gtest_main)
-include(GoogleTest)
 gtest_discover_tests(smoke)
+
+add_executable(opendata_tests test_open_meteo.cpp)
+target_link_libraries(opendata_tests PRIVATE opendata_core GTest::gtest_main)
+gtest_discover_tests(opendata_tests)
