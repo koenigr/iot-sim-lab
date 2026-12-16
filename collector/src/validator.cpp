@@ -7,7 +7,7 @@
 #include <string_view>
 #include <unordered_map>
 
-#include <nlohmann/json.hpp>
+#include <iot/payload.hpp>
 
 namespace collector {
 
@@ -59,30 +59,8 @@ Verdict Validator::check(const Topic& t, std::string_view payload,
 Verdict Validator::validate(const Topic& t, std::string_view payload,
                             std::chrono::system_clock::time_point now,
                             Reading& out) {
-	using nlohmann::json;
-	const auto j = json::parse(payload, nullptr, false); // no exceptions
-	if (!j.is_object()) {
-		return Verdict::BadSchema;
-	}
-
-	const auto get = [&](const char* k) -> const json* {
-		const auto it = j.find(k);
-		return it == j.end() ? nullptr : &*it;
-	};
-	const json* v = get("v");
-	const json* ts = get("ts");
-	const json* val = get("value");
-	const json* unit = get("unit");
-	const json* seq = get("seq");
-	if (v == nullptr || ts == nullptr || val == nullptr || unit == nullptr ||
-	    seq == nullptr) {
-		return Verdict::BadSchema;
-	}
-	if (!v->is_number_integer() || v->get<int>() != 1) {
-		return Verdict::BadSchema;
-	}
-	if (!ts->is_number_integer() || !seq->is_number_unsigned() ||
-	    !val->is_number() || !unit->is_string()) {
+	const auto p = iot::parse_payload(payload);
+	if (!p) {
 		return Verdict::BadSchema;
 	}
 
@@ -90,46 +68,43 @@ Verdict Validator::validate(const Topic& t, std::string_view payload,
 	if (lim == kLimits.end()) {
 		return Verdict::BadSchema; // unknown metric
 	}
-	if (unit->get<std::string>() != lim->second.unit) {
+	if (p->unit != lim->second.unit) {
 		return Verdict::BadSchema;
 	}
 
-	const double value = val->get<double>();
-	if (!std::isfinite(value) || value < lim->second.min ||
-	    value > lim->second.max) {
+	if (!std::isfinite(p->value) || p->value < lim->second.min ||
+	    p->value > lim->second.max) {
 		return Verdict::OutOfRange;
 	}
 
-	const std::int64_t ts_ms = ts->get<std::int64_t>();
 	const auto now_ms = std::chrono::duration_cast<std::chrono::milliseconds>(
 	                        now.time_since_epoch())
 	                        .count();
-	if (std::llabs(now_ms - ts_ms) > kTsToleranceMs) {
+	if (std::llabs(now_ms - p->ts_ms) > kTsToleranceMs) {
 		return Verdict::BadTimestamp;
 	}
 
-	const std::uint64_t s = seq->get<std::uint64_t>();
 	const std::string key =
 	    t.site + '/' + t.area + '/' + t.node + '/' + t.sensor + '/' + t.metric;
 	const auto it = last_seq_.find(key);
 	if (it == last_seq_.end()) {
-		last_seq_.emplace(key, s);
-	} else if (s == it->second) {
+		last_seq_.emplace(key, p->seq);
+	} else if (p->seq == it->second) {
 		return Verdict::Duplicate;
-	} else if (s < it->second) {
-		if (s > kRestartMaxSeq) {
+	} else if (p->seq < it->second) {
+		if (p->seq > kRestartMaxSeq) {
 			return Verdict::OutOfOrder;
 		}
 		++restarts_;
-		it->second = s;
+		it->second = p->seq;
 	} else {
-		it->second = s;
+		it->second = p->seq;
 	}
 
-	out = Reading{.seq = s,
-	              .ts_ms = ts_ms,
-	              .value = value,
-	              .unit = unit->get<std::string>(),
+	out = Reading{.seq = p->seq,
+	              .ts_ms = p->ts_ms,
+	              .value = p->value,
+	              .unit = p->unit,
 	              .ingest_ms = now_ms};
 	return Verdict::Ok;
 }

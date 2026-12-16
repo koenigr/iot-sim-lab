@@ -23,7 +23,7 @@ FetchContent_Declare(httplib
 set(HTTPLIB_REQUIRE_OPENSSL ON)
 FetchContent_MakeAvailable(httplib)
 
-
+add_subdirectory(common)
 add_subdirectory(sensor-node)
 add_subdirectory(collector)
 add_subdirectory(stats)

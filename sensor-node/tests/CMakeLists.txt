@@ -7,9 +7,8 @@ include(GoogleTest)
 add_executable(smoke
 	test_smoke.cpp
 	test_generator.cpp
-	test_payload.cpp
 )
-target_link_libraries(smoke PRIVATE generator payload GTest::gtest_main)
+target_link_libraries(smoke PRIVATE generator GTest::gtest_main)
 gtest_discover_tests(smoke)
 
 add_executable(opendata_tests test_open_meteo.cpp)
