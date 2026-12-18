@@ -12,6 +12,7 @@ struct StatusPoint {
 	std::string area;
 	std::string node;
 	bool online = false;
+	std::int64_t ts_ns{};
 };
 
 struct Point {

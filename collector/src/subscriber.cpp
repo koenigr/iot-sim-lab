@@ -112,6 +112,7 @@ void Subscriber::handle_status(const NodeId& id, const std::string& payload) {
 	std::cerr << "node " << id.site << '/' << id.area << '/' << id.node << ' '
 	          << payload << '\n';
 	if (status_handler_) {
-		status_handler_(id, state);
+		const auto timestamp = std::chrono::system_clock::now();
+		status_handler_(id, state, timestamp);
 	}
 }

@@ -71,10 +71,21 @@ int main() {
 			    writer.enqueue(std::move(*line));
 		    }
 	    },
-	    [&writer](const NodeId& id, NodeState s) {
-		    writer.enqueue(influx::to_line(influx::StatusPoint{
-		        id.site, id.area, id.node, s == NodeState::Online}));
-	    });
+	    [&writer](const NodeId& id, NodeState s,
+        	std::chrono::system_clock::time_point timestamp) {
+    			const auto ts_ns =
+        		std::chrono::duration_cast<std::chrono::nanoseconds>(
+            		timestamp.time_since_epoch()
+        		).count();
+
+    		writer.enqueue(influx::to_line(influx::StatusPoint{
+        	id.site,
+        	id.area,
+        	id.node,
+        	s == NodeState::Online,
+        	ts_ns
+    	}));
+});
 
 	// Declared after sub and writer, so it is destroyed first: the render
 	// callback never touches a destroyed object.

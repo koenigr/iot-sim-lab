@@ -4,12 +4,18 @@
 #include "cstdint"
 #include <functional>
 #include <string>
+#include <chrono>
 
 #include "topic.hpp"
 #include "validator.hpp"
 
 enum class NodeState : std::uint8_t { Online, Offline };
-using StatusHandler = std::function<void(const NodeId&, NodeState)>;
+
+using StatusHandler = std::function<void(
+    const NodeId&,
+    NodeState,
+    std::chrono::system_clock::time_point
+)>;
 
 struct SubscriberConfig {
 	std::string broker_uri = "tcp://localhost:1883";
