@@ -3,6 +3,7 @@
 #include <csignal>
 #include <iostream>
 #include <string>
+#include <system_error>
 #include <thread>
 
 #include "open_meteo.hpp"
@@ -63,7 +64,7 @@ int main(int argc, char* argv[]) {
 				if (const auto obs = source.fetch()) {
 					try {
 						pub.publish(open_meteo::to_sample(*obs));
-					} catch (const mqtt::exception& e) {
+					} catch (const std::system_error& e) {
 						std::cerr << "publish failed: " << e.what() << '\n';
 					}
 				}
@@ -72,7 +73,7 @@ int main(int argc, char* argv[]) {
 			// its own thread
 			std::this_thread::sleep_for(std::chrono::seconds(1));
 		}
-	} catch (const mqtt::exception& e) {
+	} catch (const std::system_error& e) {
 		std::cerr << "mqtt error: " << e.what() << '\n';
 		return 1;
 	}

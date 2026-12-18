@@ -1,21 +1,19 @@
 #pragma once
-#include <mqtt/async_client.h>
 
 #include "cstdint"
-#include <functional>
-#include <string>
 #include <chrono>
+#include <functional>
+#include <memory>
+#include <string>
 
+#include "iot/transport.hpp"
 #include "topic.hpp"
 #include "validator.hpp"
 
 enum class NodeState : std::uint8_t { Online, Offline };
 
 using StatusHandler = std::function<void(
-    const NodeId&,
-    NodeState,
-    std::chrono::system_clock::time_point
-)>;
+    const NodeId&, NodeState, std::chrono::system_clock::time_point)>;
 
 struct SubscriberConfig {
 	std::string broker_uri = "tcp://localhost:1883";
@@ -33,11 +31,15 @@ using MessageHandler =
 // Connects, subscribes, and keeps running across broker loss:
 // Paho reconnects automatically (1s .. 30s backoff) and connected()
 // re-subscribes, because the session is clean.
-class Subscriber : private virtual mqtt::callback {
+class Subscriber {
 public:
 	Subscriber(SubscriberConfig cfg, MessageHandler handler,
 	           StatusHandler status_handler = {});
-	~Subscriber() override;
+	Subscriber(SubscriberConfig cfg, MessageHandler handler,
+	           StatusHandler status_handler,
+	           std::unique_ptr<iot::ITransport> transport);
+
+	~Subscriber();
 	Subscriber(const Subscriber&) = delete;
 	Subscriber& operator=(const Subscriber&) = delete;
 	Subscriber(Subscriber&&) = delete;
@@ -56,15 +58,13 @@ public:
 	}
 
 private:
-	void connected(const std::string& cause) override;
-	void connection_lost(const std::string& cause) override;
-	void message_arrived(mqtt::const_message_ptr msg) override;
+	void on_message(const iot::Message& msg);
 	void handle_status(const NodeId& id, const std::string& payload);
 
 	SubscriberConfig cfg_;
 	MessageHandler handler_;
 	StatusHandler status_handler_;
 	collector::Validator validator_;
-	mqtt::async_client client_;
 	bool started_ = false;
+	std::unique_ptr<iot::ITransport> transport_;
 };

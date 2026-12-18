@@ -2,45 +2,48 @@
 
 #include <cstdint>
 #include <functional>
-#include <span>
 #include <string>
 #include <system_error>
+#include <vector>
 
 namespace iot {
 
-// Protocol-neutral message. `channel` is an opaque logical address:
-// adapters map it to an MQTT topic, a CoAP URI path or a Modbus register block.
+enum class Reliability {
+	BestEffort,
+	AtLeastOnce
+}; // MQTT QoS 0/1, CoAP NON/CON
+
+// `channel` is an opaque logical address (MQTT topic, CoAP path, Modbus block).
+// `retain`: last value is kept for late joiners; adapters that can't do this
+// ignore it.
 struct Message {
 	std::string channel;
-	std::span<const std::byte> payload;
+	std::vector<std::uint8_t> payload;
+	Reliability reliability = Reliability::BestEffort;
+	bool retain = false;
 };
 
 class ITransport {
 public:
 	using MessageHandler = std::function<void(const Message&)>;
+	using StateHandler =
+	    std::function<void(bool connected, const std::string& cause)>;
 
 	virtual ~ITransport() = default;
-
 	ITransport() = default;
 	ITransport(const ITransport&) = delete;
 	ITransport& operator=(const ITransport&) = delete;
 
-	// Establish the connection. Blocks until connected or failed.
 	virtual std::error_code connect() = 0;
-
-	// Send one message. Delivery semantics are the adapter's concern.
 	virtual std::error_code send(const Message& msg) = 0;
-
-	// Receive: incoming messages are pushed to the handler.
-	// Must be set before connect(). May be called from the transport's own
-	// thread.
 	virtual void set_message_handler(MessageHandler handler) = 0;
-
-	// Declare interest in a channel (needed by MQTT; CoAP observe; Modbus
-	// polling).
-	virtual std::error_code subscribe(const std::string& channel) = 0;
-
-	// Disconnect and release resources. Idempotent.
+	// Fired on (re)connect and on connection loss. Set before connect().
+	virtual void set_state_handler(StateHandler handler) = 0;
+	// May be called before connect(); subscriptions are (re)applied on every
+	// (re)connect.
+	virtual std::error_code
+	subscribe(const std::string& channel,
+	          Reliability r = Reliability::BestEffort) = 0;
 	virtual void close() noexcept = 0;
 };
 

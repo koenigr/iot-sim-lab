@@ -1,44 +1,52 @@
 #include "publisher.hpp"
+#include "iot/mqtt_transport.hpp"
 #include "iot/payload.hpp"
 #include "publisher-config.hpp"
 
 #include <chrono>
 #include <iostream>
+#include <system_error>
 
-Publisher::Publisher(PublisherConfig cfg)
-    : cfg_(std::move(cfg)),
-      client_(cfg_.broker_uri, cfg_.site + '-' + cfg_.area + '-' + cfg_.node) {
-	auto opts =
-	    mqtt::connect_options_builder()
-	        .clean_session()
-	        .keep_alive_interval(std::chrono::seconds(10))
-	        .automatic_reconnect(true)
-	        .will(mqtt::message(status_topic(), "offline", cfg_.qos, true))
-	        .finalize();
+namespace {
+iot::Reliability rel(int qos) {
+	return qos > 0 ? iot::Reliability::AtLeastOnce
+	               : iot::Reliability::BestEffort;
+}
+iot::Message text(std::string ch, const std::string& s, iot::Reliability r,
+                  bool retain) {
+	return {std::move(ch), {s.begin(), s.end()}, r, retain};
+}
+std::unique_ptr<iot::ITransport> make_mqtt(const PublisherConfig& c) {
+	iot::MqttOptions o;
+	o.uri = c.broker_uri;
+	o.client_id = c.site + '-' + c.area + '-' + c.node;
+	o.will = text(status_topic(c), "offline", rel(c.qos), true);
+	return std::make_unique<iot::MqttTransport>(std::move(o));
+}
+} // namespace
 
-	client_.connect(opts);
-	client_.publish(
-	    mqtt::make_message(status_topic(), "online", cfg_.qos, true));
+Publisher::Publisher(PublisherConfig cfg) : Publisher(cfg, make_mqtt(cfg)) {
+}
+
+Publisher::Publisher(PublisherConfig cfg,
+                     std::unique_ptr<iot::ITransport> transport)
+    : cfg_(std::move(cfg)), transport_(std::move(transport)) {
+	if (const auto ec = transport_->connect()) {
+		throw std::system_error(ec, "transport connect failed");
+	}
+	if (const auto ec = transport_->send(
+	        text(status_topic(cfg_), "online", rel(cfg_.qos), true))) {
+		throw std::system_error(ec, "status publish failed");
+	}
 }
 
 Publisher::~Publisher() {
 	// LWT only fires on unclean disconnect, so say goodbye explicitly
-	try {
-		client_.publish(
-		    mqtt::make_message(status_topic(), "offline", cfg_.qos, true));
-		client_.disconnect();
-	} catch (const mqtt::exception& e) {
-		std::cerr << "mqtt shutdown error: " << e.what() << '\n';
+	if (const auto ec = transport_->send(
+	        text(status_topic(cfg_), "offline", rel(cfg_.qos), true))) {
+		std::cerr << "mqtt shutdown error: " << ec.message() << '\n';
 	}
-}
-
-std::string Publisher::status_topic() const {
-	return cfg_.site + '/' + cfg_.area + '/' + cfg_.node + "/status";
-}
-
-std::string Publisher::data_topic() const {
-	return cfg_.site + '/' + cfg_.area + '/' + cfg_.node + '/' + cfg_.sensor +
-	       '/' + cfg_.metric;
+	transport_->close();
 }
 
 void Publisher::publish(const Sample& s) {
@@ -46,6 +54,11 @@ void Publisher::publish(const Sample& s) {
 	                     std::chrono::system_clock::now().time_since_epoch())
 	                     .count();
 	const iot::Payload payload{now, s.value, cfg_.unit, seq_++};
-	client_.publish(mqtt::make_message(data_topic(), iot::to_json(payload),
-	                                   cfg_.qos, false));
+	const auto json = iot::to_json(payload);
+	if (const auto ec = transport_->send({data_topic(cfg_),
+	                                      {json.begin(), json.end()},
+	                                      rel(cfg_.qos),
+	                                      false})) {
+		throw std::system_error(ec, "publish failed");
+	}
 }

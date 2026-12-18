@@ -1,15 +1,17 @@
 #pragma once
 
+#include <cstdint>
+#include <memory>
+#include <string>
+
+#include "iot/transport.hpp"
 #include "publisher-config.hpp"
 #include "sample.hpp"
-
-#include <cstdint>
-#include <mqtt/client.h>
-#include <string>
 
 class Publisher {
 public:
 	explicit Publisher(PublisherConfig cfg);
+	Publisher(PublisherConfig cfg, std::unique_ptr<iot::ITransport> transport);
 	~Publisher();
 	Publisher(const Publisher&) = delete;
 	Publisher& operator=(const Publisher&) = delete;
@@ -19,10 +21,7 @@ public:
 	void publish(const Sample& s);
 
 private:
-	std::string status_topic() const;
-	std::string data_topic() const;
-
 	PublisherConfig cfg_;
-	mqtt::client client_;
+	std::unique_ptr<iot::ITransport> transport_;
 	std::uint64_t seq_ = 0;
 };

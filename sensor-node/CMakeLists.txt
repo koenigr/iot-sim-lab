@@ -1,4 +1,3 @@
-find_package(PahoMqttCpp REQUIRED)
 find_package(nlohmann_json REQUIRED)
 
 add_library(sensor_core INTERFACE)
@@ -8,7 +7,7 @@ add_library(generator src/generator.cpp)
 target_include_directories(generator PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/src)
 
 add_library(publisher src/publisher.cpp)
-target_link_libraries(publisher PUBLIC sensor_core PahoMqttCpp::paho-mqttpp3 PRIVATE payload)
+target_link_libraries(publisher PUBLIC sensor_core iot_mqtt_transport PRIVATE payload)
 
 add_library(opendata_core src/open_meteo.cpp)
 target_link_libraries(opendata_core PUBLIC sensor_core nlohmann_json::nlohmann_json)

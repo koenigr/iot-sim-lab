@@ -1,6 +1,7 @@
 #include <chrono>
 #include <cstdlib>
 #include <iostream>
+#include <system_error>
 #include <thread>
 
 #include "generator.hpp"
@@ -38,7 +39,7 @@ int main(int argc, char* argv[]) {
 			pub.publish(gen.next());
 			std::this_thread::sleep_for(std::chrono::seconds(1));
 		}
-	} catch (const mqtt::exception& e) {
+	} catch (const std::system_error& e) {
 		std::cerr << "mqtt error: " << e.what() << '\n';
 		return 1;
 	}

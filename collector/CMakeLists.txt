@@ -1,4 +1,3 @@
-find_package(PahoMqttCpp REQUIRED)
 find_package(nlohmann_json REQUIRED)
 find_package(Threads REQUIRED)
 
@@ -53,6 +52,7 @@ add_executable(collector
 	src/main.cpp
 	src/subscriber.cpp
 )
-target_link_libraries(collector PRIVATE topic influx_core influx_http metrics_http PahoMqttCpp::paho-mqttpp3)
+target_link_libraries(collector PRIVATE
+	topic influx_core influx_http metrics_http iot_mqtt_transport)
 
 add_subdirectory(tests)
