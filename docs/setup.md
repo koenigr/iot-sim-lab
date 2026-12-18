@@ -82,3 +82,11 @@ If you prefer calling cmake, ctest, and docker compose directly instead of make 
 
     cmake --build build --target collector
     MQTT_URI=tcp://localhost:1883 build/collector/collector
+
+## Automated Setup
+
+On Debian/Ubuntu, you can use the provided setup script to install the required dependencies and prepare the local environment:
+
+```bash
+chmod +x setup.sh
+./setup.sh
