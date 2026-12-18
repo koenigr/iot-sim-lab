@@ -96,6 +96,7 @@ tidy-changed:  ## clang-tidy on files changed vs. main
 	cmake -S . -B build -DCMAKE_EXPORT_COMPILE_COMMANDS=ON
 	git diff --name-only --diff-filter=d main -- '*.cpp' | xargs -r clang-tidy-18 -p build -quiet
 
+
 smoke:  ## Smoke-test all important targets (build, test, tidy, bench, broker + publisher round-trip)
 	@set -e; \
 	trap '$(MAKE) --no-print-directory broker-down' EXIT; \
@@ -122,12 +123,15 @@ smoke:  ## Smoke-test all important targets (build, test, tidy, bench, broker + 
 	out=$$(mktemp); \
 	mosquitto_sub -h localhost -t 'lab/+/+/+/+' -C 1 -W 10 > $$out & sub=$$!; \
 	sleep 1; \
-	timeout 3 ./$(BUILD_DIR)/sensor-node/sensor-node || true; \
+	timeout --preserve-status 3 ./$(BUILD_DIR)/sensor-node/sensor-node || status=$$?; \
+	if [ "$${status:-0}" -ne 0 ] && [ "$${status:-0}" -ne 124 ] && [ "$${status:-0}" -ne 143 ]; then \
+		exit "$$status"; \
+	fi; \
 	wait $$sub; \
 	grep -q '"seq":0' $$out; \
-	rm -f $$out;
-	$(MAKE) --no-print-directory broker-stop; \
+	rm -f $$out; \
 	echo "==> smoke OK"
+
 
 smoke-influx: build
 	./scripts/smoke_influx.sh
