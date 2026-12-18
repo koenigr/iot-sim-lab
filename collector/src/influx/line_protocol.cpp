@@ -11,7 +11,7 @@ std::string escape_tag(std::string_view s) {
 	std::string out;
 	out.reserve(s.size());
 	for (const char c : s) {
-		if (c == ',' || c == '=' || c == ' ') {
+		if (c == '\\' || c == ',' || c == '=' || c == ' ') {
 			out.push_back('\\');
 		}
 		out.push_back(c);
