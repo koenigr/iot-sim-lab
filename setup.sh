@@ -27,8 +27,6 @@ sudo apt install -y \
     build-essential \
     cmake \
     git \
-    docker.io \
-    docker-compose-v2 \
     mosquitto-clients \
     clang-format-18 \
     clang-tidy-18 \
@@ -38,30 +36,52 @@ sudo apt install -y \
     python3-pip \
     python3-venv
 
-# Docker group
+# Docker
 echo
-echo ">>> Configuring Docker..."
+echo ">>> Checking Docker..."
 
-if ! getent group docker > /dev/null; then
-    sudo groupadd docker
+if ! command -v docker &> /dev/null; then
+    echo "Docker not found. Installing Docker..."
+    sudo apt install -y docker.io
+else
+    echo "Docker already installed."
 fi
 
-if ! id -nG "$USER" | grep -qw docker; then
-    sudo usermod -aG docker "$USER"
-    echo "Added $USER to docker group."
-    echo "Please log out and back in for this to take effect."
+# Docker Compose
+if ! docker compose version &> /dev/null; then
+    echo "Docker Compose not found. Installing Docker Compose..."
+
+    if dpkg -s moby-compose &> /dev/null; then
+        echo "Moby Compose is installed but not working."
+        echo "Please check your Docker installation."
+        exit 1
+    fi
+
+    sudo apt install -y docker-compose-v2
+else
+    echo "Docker Compose already available."
+fi
+
+# Docker group (only if using local Docker daemon)
+if getent group docker > /dev/null; then
+    if ! id -nG "$USER" | grep -qw docker; then
+        sudo usermod -aG docker "$USER"
+        echo "Added $USER to docker group."
+        echo "Please log out and back in for this to take effect."
+    fi
 fi
 
 # Pre-commit
 echo
 echo ">>> Setting up pre-commit..."
 
-if command -v pre-commit &> /dev/null; then
-    echo "pre-commit already installed."
-else
-    echo "Please install pre-commit in a virtual environment:"
+if ! command -v pre-commit &> /dev/null; then
+    echo "pre-commit not found."
+    echo "Install using:"
     echo "python3 -m venv .venv"
     echo ".venv/bin/pip install pre-commit"
+else
+    echo "pre-commit already installed."
 fi
 
 if [[ -f .pre-commit-config.yaml ]] && command -v pre-commit &> /dev/null; then
@@ -76,15 +96,13 @@ if [[ -f deploy/.env.example ]]; then
     if [[ ! -f deploy/.env ]]; then
         cp deploy/.env.example deploy/.env
         echo "Created deploy/.env from template."
-        echo "IMPORTANT: Set your INFLUX_PASSWORD and INFLUX_TOKEN."
+        echo "IMPORTANT: Configure your credentials."
     else
         echo "deploy/.env already exists. Keeping existing configuration."
     fi
-else
-    echo "Warning: deploy/.env.example not found."
 fi
 
-# Build
+# CMake configuration
 echo
 echo ">>> Configuring CMake..."
 
@@ -95,7 +113,6 @@ echo "=== Setup completed ==="
 echo
 echo "Next steps:"
 echo "1. Configure credentials in deploy/.env"
-echo "2. Log out and back in if Docker group membership changed"
-echo "3. Build: cmake --build build"
-echo "4. Test:  ctest --test-dir build --output-on-failure"
-echo "5. Start services: docker compose -f deploy/docker-compose.yml up -d"
+echo "2. Build: cmake --build build"
+echo "3. Test:  ctest --test-dir build --output-on-failure"
+echo "4. Start services: docker compose -f deploy/docker-compose.yml up -d"
